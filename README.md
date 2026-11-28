@@ -1,0 +1,540 @@
+# Cinama — Go VOD Backend Project
+
+## 1. Project Overview
+
+I'm starting a Video on Demand (VOD) backend project called **Cinama**.
+
+The goal is to build a realistic, portfolio-quality backend that demonstrates mid-level Go backend engineering skills.
+
+This is my second major Go project. My previous project was Dakeh, an e-commerce application built using Go, Gin, PostgreSQL, Docker, Goose, SQLC, and Postman.
+
+I want Cinama to be more ambitious and demonstrate:
+- Clean backend architecture
+- Database design and optimization
+- Authentication and authorization
+- REST API design
+- Background processing
+- Caching
+- Media storage and processing
+- Docker and Kubernetes
+- Testing and observability
+
+This is a learning project, but I want its architecture and implementation to resemble a professionally developed backend.
+
+## 2. My Background and Working Style
+
+I'm an Android developer with 8+ years of experience.
+
+My main technologies:
+- Kotlin
+- Java
+- Android architecture
+- MVVM / MVI
+- Clean Architecture
+- Dependency Injection
+- Coroutines
+- REST APIs
+- WebSockets
+
+I'm learning Go and backend engineering.
+
+I have already worked with:
+- Go
+- Gin
+- PostgreSQL
+- Docker
+- Goose migrations
+- SQLC
+- Postman
+- Repository/use-case/handler architecture
+
+### How I want ChatGPT to work with me
+
+This is very important:
+
+1. Don't write the entire project for me.
+2. Explain architectural decisions before implementation.
+3. Let me write the code myself.
+4. Give focused code examples when needed.
+5. Explain why a particular design is good or bad.
+6. Review my architecture and folder structure.
+7. Don't unnecessarily rewrite code that already works.
+8. Prefer incremental development.
+9. Don't introduce complicated patterns without a reason.
+10. Treat this as a collaborative software engineering project.
+
+I prefer understanding the design rather than blindly copying code.
+
+## 3. Architecture
+
+The selected architecture is:
+
+**Modular Monolith + Clean Architecture**
+
+This is one Go application with independent business modules.
+
+It is NOT a microservices project initially.
+
+Each module should have clear responsibilities and boundaries.
+
+Proposed modules:
+- Identity
+- Catalog
+- Subscription
+- Playback
+- Notification
+- Admin
+
+### Internal architecture
+
+Each module can contain:
+
+- domain
+- application
+- infrastructure
+- transport
+
+Responsibilities:
+
+**Domain**
+- Entities
+- Value objects
+- Business rules
+- Domain errors
+
+**Application**
+- Use cases
+- Repository interfaces
+- Business operation orchestration
+
+**Infrastructure**
+- PostgreSQL implementations
+- Redis integrations
+- Object storage
+- External integrations
+
+**Transport**
+- Gin handlers
+- Request DTOs
+- Response DTOs
+- Route registration
+
+### Design patterns
+
+Use:
+- Modular Monolith
+- Clean Architecture
+- Use Case Pattern
+- Repository Pattern
+- Dependency Injection
+- DTO Pattern
+
+Use manual dependency injection initially.
+
+Avoid unnecessary abstractions.
+
+## 4. Technology Stack
+
+### Backend
+- Go
+- Gin
+
+### Database
+- PostgreSQL
+- pgx
+- SQLC
+- Goose
+
+### Caching and background processing
+- Redis
+- Asynq
+
+### Media
+- MinIO for local S3-compatible storage
+- FFmpeg
+- ffprobe
+- HLS
+
+### Authentication
+- JWT access tokens
+- Opaque refresh tokens with rotation
+
+### Documentation
+- OpenAPI 3.1
+- Swagger UI
+- README
+- Mermaid ER diagrams
+
+### Frontend
+- React
+- TypeScript
+- Vite
+
+### Infrastructure
+- Docker
+- Docker Compose
+- GitHub Actions
+- Kubernetes
+- Helm
+
+### Monitoring
+- Prometheus
+- Grafana
+- OpenTelemetry
+- k6
+
+Don't introduce all technologies immediately. Add them when the roadmap reaches the relevant stage.
+
+## 5. Proposed Project Structure
+
+```text
+cinama/
+│
+├── cmd/
+│   ├── api/
+│   │   └── main.go
+│   └── worker/
+│       └── main.go
+│
+├── internal/
+│   ├── platform/
+│   │   ├── config/
+│   │   ├── postgres/
+│   │   ├── redis/
+│   │   └── storage/
+│   │
+│   ├── transport/
+│   │   └── http/
+│   │       ├── router.go
+│   │       └── middleware/
+│   │
+│   └── modules/
+│       ├── identity/
+│       │   ├── domain/
+│       │   ├── application/
+│       │   ├── infrastructure/
+│       │   └── transport/
+│       │
+│       ├── catalog/
+│       ├── subscription/
+│       ├── playback/
+│       ├── notification/
+│       └── admin/
+│
+├── migrations/
+├── queries/
+├── docs/
+├── deployments/
+├── scripts/
+├── go.mod
+└── README.md
+```
+
+This is a target structure. Do not create every folder immediately.
+
+## 6. Product Requirements
+
+Cinama is a VOD platform where users can:
+
+- Register and log in.
+- Create multiple viewing profiles.
+- Browse movies and series.
+- Search and filter content.
+- View movie details.
+- Browse seasons and episodes.
+- Subscribe to a plan.
+- Maintain a watchlist.
+- Continue watching from previous progress.
+- Start and stop playback sessions.
+- Access media according to subscription entitlement.
+
+Administrators can:
+
+- Create and update movies.
+- Create series, seasons, and episodes.
+- Manage genres and metadata.
+- Upload media files.
+- Trigger media processing.
+- Monitor processing jobs.
+
+Billing will initially be simulated. No real payment gateway is required.
+
+## 7. Development Roadmap
+
+### Phase 1 — Foundation
+- Initialize Go module.
+- Create main.go.
+- Create configuration package.
+- Create HTTP router.
+- Add health endpoints.
+- Add structured logging.
+- Implement graceful shutdown.
+
+### Phase 2 — Database
+- PostgreSQL connection.
+- Docker Compose.
+- Goose migrations.
+- SQLC configuration.
+- Initial schema.
+- Database health checks.
+
+### Phase 3 — Identity
+- User entity.
+- User repository interface.
+- PostgreSQL repository.
+- Registration use case.
+- Login use case.
+- Password hashing.
+- JWT access token.
+- Refresh token rotation.
+- Logout and token revocation.
+- Authentication middleware.
+
+### Phase 4 — Profiles
+- Create profile.
+- Update profile.
+- Delete profile.
+- Select profile.
+- Profile ownership and authorization.
+
+### Phase 5 — Catalog
+- Movies.
+- Series.
+- Seasons.
+- Episodes.
+- Genres.
+- People and cast.
+- Search.
+- Pagination.
+- Filtering.
+- Sorting.
+
+### Phase 6 — Subscription
+- Subscription plans.
+- User subscriptions.
+- Subscription status.
+- Expiration.
+- Entitlements.
+- Access restrictions.
+
+### Phase 7 — Watchlist
+- Add title.
+- Remove title.
+- List watchlist.
+
+### Phase 8 — Watch Progress
+- Save playback progress.
+- Continue watching.
+- Mark completed.
+- Resume playback.
+
+### Phase 9 — Playback
+- Create playback session.
+- Check subscription entitlement.
+- Validate content availability.
+- Return playback information.
+- Stop session.
+
+### Phase 10 — Media Processing
+- MinIO integration.
+- Upload media.
+- FFmpeg integration.
+- HLS packaging.
+- Store media metadata.
+- Track processing status.
+
+### Phase 11 — Background Jobs
+- Redis.
+- Asynq.
+- Media processing jobs.
+- Retry policies.
+- Scheduled jobs.
+
+### Phase 12 — Production Readiness
+- Unit tests.
+- Integration tests.
+- API tests.
+- Structured logging.
+- Error handling.
+- OpenAPI documentation.
+- GitHub Actions.
+
+### Phase 13 — Deployment
+- Docker images.
+- Docker Compose.
+- Kubernetes.
+- Helm.
+- Health probes.
+- Resource limits.
+- Deployment configuration.
+
+### Phase 14 — Observability
+- Prometheus.
+- Grafana.
+- OpenTelemetry.
+- Metrics.
+- Tracing.
+- k6 load testing.
+
+## 8. API Development Strategy
+
+Don't design every API and implement them all later.
+
+For each feature, follow this workflow:
+
+1. Define functional requirements.
+2. Define business rules.
+3. Design database tables.
+4. Define API endpoints.
+5. Define request and response DTOs.
+6. Define status codes and error responses.
+7. Create Goose migration.
+8. Write SQLC queries.
+9. Implement domain.
+10. Implement application use case.
+11. Implement repository.
+12. Implement HTTP handler.
+13. Register routes.
+14. Test with Postman.
+15. Document the API.
+
+Complete one feature before starting another.
+
+## 9. Initial API Modules
+
+### Authentication
+
+POST /api/v1/auth/register
+
+POST /api/v1/auth/login
+
+POST /api/v1/auth/refresh
+
+POST /api/v1/auth/logout
+
+GET /api/v1/auth/me
+
+### Profiles
+
+GET /api/v1/profiles
+
+POST /api/v1/profiles
+
+GET /api/v1/profiles/:id
+
+PATCH /api/v1/profiles/:id
+
+DELETE /api/v1/profiles/:id
+
+### Catalog
+
+GET /api/v1/catalog
+
+GET /api/v1/catalog/:id
+
+GET /api/v1/catalog/movies
+
+GET /api/v1/catalog/series
+
+GET /api/v1/catalog/genres
+
+GET /api/v1/catalog/search
+
+GET /api/v1/catalog/:id/seasons
+
+GET /api/v1/catalog/seasons/:id/episodes
+
+### Subscriptions
+
+GET /api/v1/subscriptions/plans
+
+GET /api/v1/subscriptions/me
+
+POST /api/v1/subscriptions/subscribe
+
+POST /api/v1/subscriptions/cancel
+
+### Watchlist
+
+GET /api/v1/watchlist
+
+POST /api/v1/watchlist
+
+DELETE /api/v1/watchlist/:titleId
+
+### Progress
+
+GET /api/v1/progress
+
+PUT /api/v1/progress/:id
+
+### Playback
+
+POST /api/v1/playback/sessions
+
+GET /api/v1/playback/sessions/:id
+
+PATCH /api/v1/playback/sessions/:id/progress
+
+POST /api/v1/playback/sessions/:id/stop
+
+### Admin
+
+POST /api/v1/admin/titles
+
+PATCH /api/v1/admin/titles/:id
+
+DELETE /api/v1/admin/titles/:id
+
+POST /api/v1/admin/media/upload
+
+GET /api/v1/admin/media/jobs/:id
+
+## 10. Initial Starting Point
+
+I want to begin with Phase 1 only.
+
+Our first tasks:
+
+1. Create the Cinama repository.
+2. Initialize the Go module.
+3. Set up cmd/api/main.go.
+4. Set up internal/platform/config.
+5. Set up internal/transport/http/router.go.
+6. Configure Gin.
+7. Add GET /health/live.
+8. Add GET /health/ready.
+9. Configure environment variables.
+10. Add structured logging.
+11. Add graceful shutdown.
+12. Run and test the application.
+
+After Phase 1, move to PostgreSQL, Goose, and SQLC.
+
+## 11. Important Architectural Decisions
+
+- One application initially, not microservices.
+- One PostgreSQL database initially.
+- Modules should not directly access another module's internal repository.
+- Application logic should not depend on Gin.
+- Domain logic should not depend on PostgreSQL.
+- Keep dependency injection explicit.
+- Avoid premature abstraction.
+- Keep API DTOs separate from domain entities.
+- Use context.Context for operations that may block or need cancellation.
+- Use transactions for operations that must succeed or fail together.
+- Use migrations for every database schema change.
+
+## 12. How to Start This Conversation
+
+Please act as my backend software architect and Go mentor.
+
+Start by helping me implement Phase 1.
+
+Don't generate the entire project.
+
+First explain the proposed folder structure, main.go, configuration, router, and dependency wiring. Then guide me through implementing them incrementally.
+
+I want to understand every important architectural decision and write the code myself.
+
+The project name is **Cinama**. Keep this name consistent in examples, documentation, and package references.
