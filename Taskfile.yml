@@ -1,0 +1,41 @@
+version: '3'
+
+dotenv:
+  - .env
+
+tasks:
+  default:
+    cmds:
+      - task --list
+
+  # Docker
+  db:up:
+    desc: Start PostgreSQL
+    cmds:
+      - docker compose up -d db
+
+  db:down:
+    desc: Stop containers
+    cmds:
+      - docker compose down
+
+  db:status:
+    desc: Show container status
+    cmds:
+      - docker compose ps
+
+  db:logs:
+    desc: Show PostgreSQL logs
+    cmds:
+      - docker compose logs -f db
+
+  # Goose
+  migrate:status:
+    desc: Show migration status
+    cmds:
+    - 'goose -dir migrations postgres "host=$DB_HOST port=$DB_PORT user=$DB_USER password=$DB_PASSWORD dbname=$DB_NAME sslmode=$DB_SSLMODE" status'
+
+  migrate:up:
+    desc: Apply migrations
+    cmds:
+    - 'goose -dir migrations postgres "host=$DB_HOST port=$DB_PORT user=$DB_USER password=$DB_PASSWORD dbname=$DB_NAME sslmode=$DB_SSLMODE" up'
