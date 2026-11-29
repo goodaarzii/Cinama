@@ -1,13 +1,14 @@
+
 -- name: GetUserByEmail :one
 
 SELECT
-    id,
+    id::text AS id,
     email,
     password_hash,
     created_at,
     updated_at
 FROM users
-WHERE LOWER(email) = LOWER($1)
+WHERE LOWER(email) = LOWER(sqlc.arg(email))
     LIMIT 1;
 
 
@@ -18,12 +19,11 @@ INSERT INTO users (
     password_hash
 )
 VALUES (
-           $1,
-           $2
+           sqlc.arg(email),
+           sqlc.arg(password_hash)
        )
     RETURNING
-    id,
+    id::text AS id,
     email,
-    password_hash,
     created_at,
     updated_at;

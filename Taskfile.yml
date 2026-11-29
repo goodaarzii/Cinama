@@ -1,23 +1,42 @@
+
 version: '3'
 
 dotenv:
   - .env
 
 tasks:
+  # --------------------------------------------------
+  # DEFAULT
+  # --------------------------------------------------
+
   default:
+    desc: List all available tasks
     cmds:
       - task --list
 
-  # Docker
+  # --------------------------------------------------
+  # DOCKER / POSTGRESQL
+  # --------------------------------------------------
+
   db:up:
     desc: Start PostgreSQL
     cmds:
       - docker compose up -d db
 
   db:down:
-    desc: Stop containers
+    desc: Stop containers (preserve database volume)
     cmds:
       - docker compose down
+
+  db:stop:
+    desc: Stop PostgreSQL container
+    cmds:
+      - docker compose stop db
+
+  db:restart:
+    desc: Restart PostgreSQL
+    cmds:
+      - docker compose restart db
 
   db:status:
     desc: Show container status
@@ -25,17 +44,100 @@ tasks:
       - docker compose ps
 
   db:logs:
-    desc: Show PostgreSQL logs
+    desc: Follow PostgreSQL logs
     cmds:
       - docker compose logs -f db
 
-  # Goose
+  # --------------------------------------------------
+  # GOOSE MIGRATIONS
+  # --------------------------------------------------
+
   migrate:status:
     desc: Show migration status
     cmds:
-    - 'goose -dir migrations postgres "host=$DB_HOST port=$DB_PORT user=$DB_USER password=$DB_PASSWORD dbname=$DB_NAME sslmode=$DB_SSLMODE" status'
+      - 'goose -dir migrations postgres "host=$DB_HOST port=$DB_PORT user=$DB_USER password=$DB_PASSWORD dbname=$DB_NAME sslmode=$DB_SSLMODE" status'
 
   migrate:up:
-    desc: Apply migrations
+    desc: Apply all pending migrations
     cmds:
-    - 'goose -dir migrations postgres "host=$DB_HOST port=$DB_PORT user=$DB_USER password=$DB_PASSWORD dbname=$DB_NAME sslmode=$DB_SSLMODE" up'
+      - 'goose -dir migrations postgres "host=$DB_HOST port=$DB_PORT user=$DB_USER password=$DB_PASSWORD dbname=$DB_NAME sslmode=$DB_SSLMODE" up'
+
+  migrate:down:
+    desc: Rollback the latest migration
+    cmds:
+      - 'goose -dir migrations postgres "host=$DB_HOST port=$DB_PORT user=$DB_USER password=$DB_PASSWORD dbname=$DB_NAME sslmode=$DB_SSLMODE" down'
+
+  migrate:version:
+    desc: Show current database migration version
+    cmds:
+      - 'goose -dir migrations postgres "host=$DB_HOST port=$DB_PORT user=$DB_USER password=$DB_PASSWORD dbname=$DB_NAME sslmode=$DB_SSLMODE" version'
+
+  # --------------------------------------------------
+  # SQLC
+  # --------------------------------------------------
+
+  sqlc:generate:
+    desc: Generate Go database code from SQL queries
+    cmds:
+      - sqlc generate
+
+  sqlc:vet:
+    desc: Validate SQL queries
+    cmds:
+      - sqlc vet
+
+  # --------------------------------------------------
+  # GO APPLICATION
+  # --------------------------------------------------
+
+  app:run:
+    desc: Run Cinama API locally
+    cmds:
+      - go run ./cmd/api
+
+  app:tidy:
+    desc: Clean and synchronize Go dependencies
+    cmds:
+      - go mod tidy
+
+  app:fmt:
+    desc: Format Go source files
+    cmds:
+      - go fmt ./...
+
+  app:test:
+    desc: Run all Go tests
+    cmds:
+      - go test ./...
+
+  app:vet:
+    desc: Run Go static analysis
+    cmds:
+      - go vet ./...
+
+  app:check:
+    desc: Run tests and static analysis
+    cmds:
+      - task: app:fmt
+      - task: app:test
+      - task: app:vet
+
+  # --------------------------------------------------
+  # HEALTH CHECKS
+  # --------------------------------------------------
+
+  health:live:
+    desc: Check whether the API is running
+    cmds:
+      - curl --fail --silent --show-error http://127.0.0.1:8080/health/live
+
+  health:ready:
+    desc: Check API and PostgreSQL readiness
+    cmds:
+      - curl --fail --silent --show-error http://127.0.0.1:8080/health/ready
+
+  health:check:
+    desc: Check API liveness and readiness
+    cmds:
+      - task: health:live
+      - task: health:ready

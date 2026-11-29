@@ -1,11 +1,52 @@
 package healthhttp
 
 import (
+	"context"
 	"net/http"
+	"time"
 
 	"github.com/gin-gonic/gin"
 )
 
-func live(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"status": "ok"})
+// DBPinger describes the database capability
+// required by the health module.
+type DBPinger interface {
+	Ping(context.Context) error
+}
+
+type Handler struct {
+	db DBPinger
+}
+
+func NewHandler(db DBPinger) *Handler {
+	return &Handler{
+		db: db,
+	}
+}
+
+func (h *Handler) Live(c *gin.Context) {
+	c.JSON(http.StatusOK, gin.H{
+		"status": "ok",
+	})
+}
+
+func (h *Handler) Ready(c *gin.Context) {
+	ctx, cancel := context.WithTimeout(
+		c.Request.Context(),
+		2*time.Second,
+	)
+	defer cancel()
+
+	if err := h.db.Ping(ctx); err != nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{
+			"status":   "not_ready",
+			"database": "unavailable",
+		})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"status":   "ok",
+		"database": "connected",
+	})
 }

@@ -13,8 +13,17 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/yourname/cineflow/internal/platform/config"
-	httptransport "github.com/yourname/cineflow/internal/transport/http"
+	identityapp "github.com/goodaarzii/Cinama/internal/modules/identity/application"
+	identitypostgres "github.com/goodaarzii/Cinama/internal/modules/identity/infrastructure/postgres"
+	identitysecurity "github.com/goodaarzii/Cinama/internal/modules/identity/infrastructure/security"
+	identityhttp "github.com/goodaarzii/Cinama/internal/modules/identity/transport/http"
+
+	"github.com/goodaarzii/Cinama/internal/platform/config"
+	postgresplatform "github.com/goodaarzii/Cinama/internal/platform/postgres"
+
+	db "github.com/goodaarzii/Cinama/internal/platform/postgres/sqlc"
+
+	httptransport "github.com/goodaarzii/Cinama/internal/transport/http"
 )
 
 func main() {
@@ -25,26 +34,121 @@ func main() {
 }
 
 func run() error {
+	// -----------------------------------------
+	// 1. Configuration
+	// -----------------------------------------
+
 	cfg := config.Load()
 
 	if cfg.AppEnv == "production" {
 		gin.SetMode(gin.ReleaseMode)
 	}
 
-	router := httptransport.NewRouter()
+	// -----------------------------------------
+	// 2. PostgreSQL connection pool
+	// -----------------------------------------
+
+	dbCtx, dbCancel := context.WithTimeout(
+		context.Background(),
+		5*time.Second,
+	)
+
+	pool, err := postgresplatform.NewPool(
+		dbCtx,
+		cfg.DatabaseURL(),
+	)
+
+	dbCancel()
+
+	if err != nil {
+		return fmt.Errorf("initialize postgres: %w", err)
+	}
+
+	defer pool.Close()
+
+	slog.Info("postgres connected")
+
+	// -----------------------------------------
+	// 3. SQLC
+	// -----------------------------------------
+
+	queries := db.New(pool)
+
+	// -----------------------------------------
+	// 4. Repository
+	// -----------------------------------------
+
+	userRepository := identitypostgres.NewUserRepository(
+		queries,
+	)
+
+	// -----------------------------------------
+	// 5. Password hashing
+	// -----------------------------------------
+
+	passwordHasher := identitysecurity.NewArgon2idHasher()
+
+	// -----------------------------------------
+	// 6. Use cases
+	// -----------------------------------------
+
+	registerUseCase := identityapp.NewRegisterUseCase(
+		userRepository,
+		passwordHasher,
+	)
+
+	// -----------------------------------------
+	// 7. HTTP handlers
+	// -----------------------------------------
+
+	identityHandler := identityhttp.NewHandler(
+		registerUseCase,
+	)
+
+	// -----------------------------------------
+	// 8. HTTP router
+	// -----------------------------------------
+
+	router := httptransport.NewRouter(
+		pool,
+		identityHandler,
+	)
+
+	// -----------------------------------------
+	// 9. HTTP server
+	// -----------------------------------------
+
 	server := &http.Server{
 		Addr:              cfg.HTTPAddr,
 		Handler:           router,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
+	// -----------------------------------------
+	// 10. Start HTTP server
+	// -----------------------------------------
+
 	serverErrors := make(chan error, 1)
+
 	go func() {
-		slog.Info("http server starting", "address", cfg.HTTPAddr, "environment", cfg.AppEnv)
+		slog.Info(
+			"http server starting",
+			"address", cfg.HTTPAddr,
+			"environment", cfg.AppEnv,
+		)
+
 		serverErrors <- server.ListenAndServe()
 	}()
 
-	shutdownCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	// -----------------------------------------
+	// 11. Wait for shutdown signal
+	// -----------------------------------------
+
+	shutdownCtx, stop := signal.NotifyContext(
+		context.Background(),
+		os.Interrupt,
+		syscall.SIGTERM,
+	)
 	defer stop()
 
 	select {
@@ -52,19 +156,33 @@ func run() error {
 		if !errors.Is(err, http.ErrServerClosed) {
 			return fmt.Errorf("http server: %w", err)
 		}
+
 		return nil
+
 	case <-shutdownCtx.Done():
 		slog.Info("shutdown signal received")
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
+	// -----------------------------------------
+	// 12. Graceful shutdown
+	// -----------------------------------------
+
+	ctx, cancel := context.WithTimeout(
+		context.Background(),
+		cfg.ShutdownTimeout,
+	)
 	defer cancel()
 
 	if err := server.Shutdown(ctx); err != nil {
 		_ = server.Close()
-		return fmt.Errorf("graceful shutdown: %w", err)
+
+		return fmt.Errorf(
+			"graceful shutdown: %w",
+			err,
+		)
 	}
 
 	slog.Info("http server stopped")
+
 	return nil
 }

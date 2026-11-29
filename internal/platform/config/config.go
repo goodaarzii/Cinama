@@ -26,11 +26,11 @@ func Load() Config {
 		HTTPAddr:        getEnv("HTTP_ADDR", ":8080"),
 		ShutdownTimeout: 10 * time.Second,
 
-		DBHost:     getEnv("DB_HOST", "localhost"),
-		DBPort:     getEnv("DB_PORT", "5432"),
+		DBHost:     getEnv("DB_HOST", "127.0.0.1"),
+		DBPort:     getEnv("DB_PORT", "5433"),
 		DBName:     getEnv("DB_NAME", "cinama"),
-		DBUser:     getEnv("DB_USER", "cinama"),
-		DBPassword: getEnv("DB_PASSWORD", "cinama_dev_password"),
+		DBUser:     getEnv("DB_USER", ""),
+		DBPassword: getEnv("DB_PASSWORD", ""),
 		DBSSLMode:  getEnv("DB_SSLMODE", "disable"),
 	}
 }
