@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"log/slog"
 	"net/http"
 	"os"
@@ -13,7 +14,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	identityapp "github.com/goodaarzii/Cinama/internal/modules/identity/application"
 	identitypostgres "github.com/goodaarzii/Cinama/internal/modules/identity/infrastructure/postgres"
 	identitysecurity "github.com/goodaarzii/Cinama/internal/modules/identity/infrastructure/security"
 	identityhttp "github.com/goodaarzii/Cinama/internal/modules/identity/transport/http"
@@ -21,8 +21,8 @@ import (
 	"github.com/goodaarzii/Cinama/internal/platform/config"
 	postgresplatform "github.com/goodaarzii/Cinama/internal/platform/postgres"
 
+	identityapplication "github.com/goodaarzii/Cinama/internal/modules/identity/application"
 	db "github.com/goodaarzii/Cinama/internal/platform/postgres/sqlc"
-
 	httptransport "github.com/goodaarzii/Cinama/internal/transport/http"
 )
 
@@ -38,7 +38,10 @@ func run() error {
 	// 1. Configuration
 	// -----------------------------------------
 
-	cfg := config.Load()
+	cfg, err := config.Load()
+	if err != nil {
+		log.Fatalf("load config: %v", err)
+	}
 
 	if cfg.AppEnv == "production" {
 		gin.SetMode(gin.ReleaseMode)
@@ -88,21 +91,29 @@ func run() error {
 
 	passwordHasher := identitysecurity.NewArgon2idHasher()
 
-	// -----------------------------------------
-	// 6. Use cases
-	// -----------------------------------------
+	jwtManager, err := identitysecurity.NewJWTManager(
+		cfg.JWTSecret,
+		cfg.JWTIssuer,
+		cfg.JWTAccessTokenTTL,
+	)
+	if err != nil {
+		log.Fatalf("create JWT manager: %v", err)
+	}
 
-	registerUseCase := identityapp.NewRegisterUseCase(
+	registerUseCase := identityapplication.NewRegisterUseCase(
 		userRepository,
 		passwordHasher,
 	)
 
-	// -----------------------------------------
-	// 7. HTTP handlers
-	// -----------------------------------------
+	loginUseCase := identityapplication.NewLoginUseCase(
+		userRepository,
+		passwordHasher,
+		jwtManager,
+	)
 
 	identityHandler := identityhttp.NewHandler(
 		registerUseCase,
+		loginUseCase,
 	)
 
 	// -----------------------------------------
@@ -112,6 +123,7 @@ func run() error {
 	router := httptransport.NewRouter(
 		pool,
 		identityHandler,
+		jwtManager,
 	)
 
 	// -----------------------------------------

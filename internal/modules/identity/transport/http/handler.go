@@ -1,4 +1,4 @@
-package identityhttp
+package http
 
 import (
 	"context"
@@ -7,34 +7,46 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-
 	"github.com/goodaarzii/Cinama/internal/modules/identity/application"
 	"github.com/goodaarzii/Cinama/internal/modules/identity/domain"
 )
 
 type RegisterUseCase interface {
-	Execute(
-		ctx context.Context,
-		input application.RegisterInput,
-	) (domain.User, error)
+	Execute(ctx context.Context, input application.RegisterInput) (domain.User, error)
+}
+
+type LoginUseCase interface {
+	Execute(ctx context.Context, input application.LoginInput) (application.LoginOutput, error)
 }
 
 type Handler struct {
 	register RegisterUseCase
+	login    LoginUseCase
 }
 
 func NewHandler(
 	register RegisterUseCase,
+	login LoginUseCase,
 ) *Handler {
 	return &Handler{
 		register: register,
+		login:    login,
 	}
 }
 
+// Requests
+
 type RegisterRequest struct {
-	Email    string `json:"email" binding:"required"`
+	Email    string `json:"email" binding:"required,email"`
 	Password string `json:"password" binding:"required"`
 }
+
+type LoginRequest struct {
+	Email    string `json:"email" binding:"required,email"`
+	Password string `json:"password" binding:"required"`
+}
+
+// Responses
 
 type UserResponse struct {
 	ID        string    `json:"id"`
@@ -42,6 +54,28 @@ type UserResponse struct {
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
+
+type RegisterResponse struct {
+	User UserResponse `json:"user"`
+}
+
+type LoginResponse struct {
+	AccessToken string       `json:"access_token"`
+	TokenType   string       `json:"token_type"`
+	ExpiresAt   time.Time    `json:"expires_at"`
+	User        UserResponse `json:"user"`
+}
+
+func toUserResponse(user domain.User) UserResponse {
+	return UserResponse{
+		ID:        user.ID,
+		Email:     user.Email,
+		CreatedAt: user.CreatedAt,
+		UpdatedAt: user.UpdatedAt,
+	}
+}
+
+// Register
 
 func (h *Handler) Register(c *gin.Context) {
 	var req RegisterRequest
@@ -68,14 +102,10 @@ func (h *Handler) Register(c *gin.Context) {
 				"error": "email already registered",
 			})
 
-		case errors.Is(err, domain.ErrInvalidEmail):
+		case errors.Is(err, domain.ErrInvalidEmail),
+			errors.Is(err, domain.ErrInvalidPassword):
 			c.JSON(http.StatusBadRequest, gin.H{
-				"error": "invalid email address",
-			})
-
-		case errors.Is(err, domain.ErrInvalidPassword):
-			c.JSON(http.StatusBadRequest, gin.H{
-				"error": "password must be between 12 and 128 characters",
+				"error": err.Error(),
 			})
 
 		default:
@@ -83,16 +113,65 @@ func (h *Handler) Register(c *gin.Context) {
 				"error": "internal server error",
 			})
 		}
-
 		return
 	}
 
-	response := UserResponse{
-		ID:        user.ID,
-		Email:     user.Email,
-		CreatedAt: user.CreatedAt,
-		UpdatedAt: user.UpdatedAt,
+	c.JSON(http.StatusCreated, RegisterResponse{
+		User: toUserResponse(user),
+	})
+}
+
+// Login
+
+func (h *Handler) Login(c *gin.Context) {
+	var req LoginRequest
+
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error": "invalid request body",
+		})
+		return
 	}
 
-	c.JSON(http.StatusCreated, response)
+	output, err := h.login.Execute(
+		c.Request.Context(),
+		application.LoginInput{
+			Email:    req.Email,
+			Password: req.Password,
+		},
+	)
+
+	if err != nil {
+		if errors.Is(err, domain.ErrInvalidCredentials) {
+			c.JSON(http.StatusUnauthorized, gin.H{
+				"error": "invalid email or password",
+			})
+			return
+		}
+
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"error": "internal server error",
+		})
+		return
+	}
+
+	c.JSON(http.StatusOK, LoginResponse{
+		AccessToken: output.Token,
+		TokenType:   "Bearer",
+		ExpiresAt:   output.ExpiresAt,
+		User:        toUserResponse(output.User),
+	})
+}
+func (h *Handler) Me(c *gin.Context) {
+	userID, exists := GetAuthenticatedUserID(c)
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{
+			"error": "unauthorized",
+		})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"user_id": userID,
+	})
 }

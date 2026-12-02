@@ -1,10 +1,19 @@
-package identityhttp
+package http
 
-import "github.com/gin-gonic/gin"
+import (
+	"github.com/gin-gonic/gin"
+)
 
 func RegisterRoutes(
 	group *gin.RouterGroup,
 	handler *Handler,
+	tokenVerifier TokenVerifier,
 ) {
 	group.POST("/register", handler.Register)
+	group.POST("/login", handler.Login)
+
+	protected := group.Group("")
+	protected.Use(AuthMiddleware(tokenVerifier))
+
+	protected.GET("/me", handler.Me)
 }
