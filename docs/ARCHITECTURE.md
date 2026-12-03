@@ -32,10 +32,15 @@ internal/
   transport/http/             # root router and global HTTP middleware
   modules/
     identity/
-      domain/                 # User, Profile, refresh-token rules
-      application/            # Register, Login, Refresh, Logout use cases + ports
+      domain/                 # User and credential rules
+      application/            # Register, Login, token lifecycle use cases + ports
       infrastructure/postgres/ # SQLC-backed repository implementations
       transport/http/         # Gin handlers, request/response DTOs, routes
+    profiles/
+      domain/                 # Viewing profile rules
+      application/            # Profile management and selection use cases
+      infrastructure/postgres/ # SQLC-backed profile repository
+      transport/http/         # Authenticated profile routes and DTOs
     catalog/
       domain/
       application/
@@ -97,8 +102,8 @@ The handler should handle HTTP concerns only. The use case should own the operat
 1. Run this HTTP skeleton and verify `/health/live`.
 2. Add PostgreSQL connection setup, migrations, and SQLC configuration.
 3. Implement the first vertical slice: register user (handler -> use case -> repository -> database).
-4. Add login and refresh-token rotation.
+4. Add login and authenticated profile management, including ownership checks and selection.
 5. Add catalog read endpoints.
-6. Add subscriptions and playback only after the core account/catalog flow works.
+6. Add subscriptions and playback only after the core account/profile/catalog flow works.
 7. Add Redis, Asynq, MinIO, FFmpeg, and the worker process when their use cases arrive.
 8. Add Docker Compose and CI before Kubernetes. Kubernetes is a deployment step, not the starting architecture.

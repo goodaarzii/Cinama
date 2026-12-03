@@ -17,6 +17,9 @@ import (
 	identitypostgres "github.com/goodaarzii/Cinama/internal/modules/identity/infrastructure/postgres"
 	identitysecurity "github.com/goodaarzii/Cinama/internal/modules/identity/infrastructure/security"
 	identityhttp "github.com/goodaarzii/Cinama/internal/modules/identity/transport/http"
+	profilesapplication "github.com/goodaarzii/Cinama/internal/modules/profiles/application"
+	profilespostgres "github.com/goodaarzii/Cinama/internal/modules/profiles/infrastructure/postgres"
+	profileshttp "github.com/goodaarzii/Cinama/internal/modules/profiles/transport/http"
 
 	"github.com/goodaarzii/Cinama/internal/platform/config"
 	postgresplatform "github.com/goodaarzii/Cinama/internal/platform/postgres"
@@ -84,6 +87,7 @@ func run() error {
 	userRepository := identitypostgres.NewUserRepository(
 		queries,
 	)
+	profileRepository := profilespostgres.NewProfileRepository(queries)
 
 	// -----------------------------------------
 	// 5. Password hashing
@@ -125,6 +129,14 @@ func run() error {
 		changePasswordUseCase,
 	)
 
+	profilesHandler := profileshttp.NewHandler(
+		profilesapplication.NewCreateProfileUseCase(profileRepository),
+		profilesapplication.NewListProfilesUseCase(profileRepository),
+		profilesapplication.NewGetProfileUseCase(profileRepository),
+		profilesapplication.NewUpdateProfileUseCase(profileRepository),
+		profilesapplication.NewDeleteProfileUseCase(profileRepository),
+	)
+
 	// -----------------------------------------
 	// 8. HTTP router
 	// -----------------------------------------
@@ -132,6 +144,7 @@ func run() error {
 	router := httptransport.NewRouter(
 		pool,
 		identityHandler,
+		profilesHandler,
 		jwtManager,
 	)
 

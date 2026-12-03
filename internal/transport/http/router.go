@@ -5,6 +5,7 @@ import (
 
 	healthhttp "github.com/goodaarzii/Cinama/internal/modules/health/transport/http"
 	identityhttp "github.com/goodaarzii/Cinama/internal/modules/identity/transport/http"
+	profileshttp "github.com/goodaarzii/Cinama/internal/modules/profiles/transport/http"
 )
 
 type TokenVerifier interface {
@@ -14,6 +15,7 @@ type TokenVerifier interface {
 func NewRouter(
 	dbPinger healthhttp.DBPinger,
 	identityHandler *identityhttp.Handler,
+	profilesHandler *profileshttp.Handler,
 	tokenVerifier TokenVerifier,
 ) *gin.Engine {
 	router := gin.New()
@@ -35,6 +37,9 @@ func NewRouter(
 
 	auth := api.Group("/auth")
 	identityhttp.RegisterRoutes(auth, identityHandler, tokenVerifier)
+
+	profiles := api.Group("/profiles")
+	profileshttp.RegisterRoutes(profiles, profilesHandler, tokenVerifier)
 
 	return router
 }

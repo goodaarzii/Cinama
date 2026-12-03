@@ -79,6 +79,7 @@ Each module should have clear responsibilities and boundaries.
 
 Proposed modules:
 - Identity
+- Profiles
 - Catalog
 - Subscription
 - Playback
@@ -215,6 +216,12 @@ cinama/
 │       │   ├── infrastructure/
 │       │   └── transport/
 │       │
+│       ├── profiles/
+│       │   ├── domain/
+│       │   ├── application/
+│       │   ├── infrastructure/
+│       │   └── transport/
+│       │
 │       ├── catalog/
 │       ├── subscription/
 │       ├── playback/
@@ -238,6 +245,7 @@ Cinama is a VOD platform where users can:
 
 - Register and log in.
 - Create multiple viewing profiles.
+- Keep favorites and watchlists separate for each profile.
 - Browse movies and series.
 - Search and filter content.
 - View movie details.
@@ -291,11 +299,14 @@ Billing will initially be simulated. No real payment gateway is required.
 - Authentication middleware.
 
 ### Phase 4 — Profiles
+- List and view profiles.
 - Create profile.
 - Update profile.
 - Delete profile.
 - Select profile.
 - Profile ownership and authorization.
+
+Profile selection is client-held: clients keep the selected profile ID and future profile-scoped APIs validate that it belongs to the authenticated account.
 
 ### Phase 5 — Catalog
 - Movies.
@@ -317,7 +328,9 @@ Billing will initially be simulated. No real payment gateway is required.
 - Entitlements.
 - Access restrictions.
 
-### Phase 7 — Watchlist
+### Phase 7 — Favorites and Watchlist
+- Keep lists scoped to a profile.
+- Add and remove favorites.
 - Add title.
 - Remove title.
 - List watchlist.
