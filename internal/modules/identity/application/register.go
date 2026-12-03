@@ -2,9 +2,6 @@ package application
 
 import (
 	"context"
-	"net/mail"
-	"strings"
-	"unicode/utf8"
 
 	"github.com/goodaarzii/Cinama/internal/modules/identity/domain"
 )
@@ -33,24 +30,13 @@ func (uc *RegisterUseCase) Execute(
 	ctx context.Context,
 	input RegisterInput,
 ) (domain.User, error) {
-
-	email := strings.ToLower(strings.TrimSpace(input.Email))
-
-	if email == "" || len(email) > 254 {
-		return domain.User{}, domain.ErrInvalidEmail
+	email, err := normalizeEmail(input.Email)
+	if err != nil {
+		return domain.User{}, err
 	}
 
-	parsedEmail, err := mail.ParseAddress(email)
-	if err != nil || parsedEmail.Address != email {
-		return domain.User{}, domain.ErrInvalidEmail
-	}
-
-	passwordLength := utf8.RuneCountInString(input.Password)
-
-	if !utf8.ValidString(input.Password) ||
-		passwordLength < 12 ||
-		passwordLength > 128 {
-		return domain.User{}, domain.ErrInvalidPassword
+	if err := validatePassword(input.Password); err != nil {
+		return domain.User{}, err
 	}
 
 	passwordHash, err := uc.passwords.Hash(input.Password)

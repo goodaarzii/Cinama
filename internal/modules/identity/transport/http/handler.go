@@ -19,18 +19,39 @@ type LoginUseCase interface {
 	Execute(ctx context.Context, input application.LoginInput) (application.LoginOutput, error)
 }
 
+type ProfileUseCase interface {
+	Execute(ctx context.Context, userID string) (domain.User, error)
+}
+
+type UpdateEmailUseCase interface {
+	Execute(ctx context.Context, userID, email string) (domain.User, error)
+}
+
+type ChangePasswordUseCase interface {
+	Execute(ctx context.Context, userID string, input application.ChangePasswordInput) error
+}
+
 type Handler struct {
-	register RegisterUseCase
-	login    LoginUseCase
+	register       RegisterUseCase
+	login          LoginUseCase
+	profile        ProfileUseCase
+	updateEmail    UpdateEmailUseCase
+	changePassword ChangePasswordUseCase
 }
 
 func NewHandler(
 	register RegisterUseCase,
 	login LoginUseCase,
+	profile ProfileUseCase,
+	updateEmail UpdateEmailUseCase,
+	changePassword ChangePasswordUseCase,
 ) *Handler {
 	return &Handler{
-		register: register,
-		login:    login,
+		register:       register,
+		login:          login,
+		profile:        profile,
+		updateEmail:    updateEmail,
+		changePassword: changePassword,
 	}
 }
 
@@ -44,6 +65,15 @@ type RegisterRequest struct {
 type LoginRequest struct {
 	Email    string `json:"email" binding:"required,email"`
 	Password string `json:"password" binding:"required"`
+}
+
+type UpdateEmailRequest struct {
+	Email string `json:"email" binding:"required,email"`
+}
+
+type ChangePasswordRequest struct {
+	CurrentPassword string `json:"current_password" binding:"required"`
+	NewPassword     string `json:"new_password" binding:"required"`
 }
 
 // Responses
@@ -171,7 +201,85 @@ func (h *Handler) Me(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{
-		"user_id": userID,
-	})
+	user, err := h.profile.Execute(c.Request.Context(), userID)
+	if err != nil {
+		if errors.Is(err, domain.ErrUserNotFound) {
+			c.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
+			return
+		}
+
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "internal server error"})
+		return
+	}
+
+	c.JSON(http.StatusOK, toUserResponse(user))
+}
+
+func (h *Handler) UpdateEmail(c *gin.Context) {
+	userID, exists := GetAuthenticatedUserID(c)
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
+
+	var req UpdateEmailRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request body"})
+		return
+	}
+
+	user, err := h.updateEmail.Execute(c.Request.Context(), userID, req.Email)
+	if err != nil {
+		switch {
+		case errors.Is(err, domain.ErrInvalidEmail):
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		case errors.Is(err, domain.ErrEmailAlreadyExists):
+			c.JSON(http.StatusConflict, gin.H{"error": "email already registered"})
+		case errors.Is(err, domain.ErrUserNotFound):
+			c.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
+		default:
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "internal server error"})
+		}
+		return
+	}
+
+	c.JSON(http.StatusOK, toUserResponse(user))
+}
+
+func (h *Handler) ChangePassword(c *gin.Context) {
+	userID, exists := GetAuthenticatedUserID(c)
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
+
+	var req ChangePasswordRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request body"})
+		return
+	}
+
+	err := h.changePassword.Execute(
+		c.Request.Context(),
+		userID,
+		application.ChangePasswordInput{
+			CurrentPassword: req.CurrentPassword,
+			NewPassword:     req.NewPassword,
+		},
+	)
+	if err != nil {
+		switch {
+		case errors.Is(err, domain.ErrInvalidCurrentPassword):
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "current password is incorrect"})
+		case errors.Is(err, domain.ErrInvalidPassword):
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		case errors.Is(err, domain.ErrUserNotFound):
+			c.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
+		default:
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "internal server error"})
+		}
+		return
+	}
+
+	c.Status(http.StatusNoContent)
 }

@@ -16,4 +16,6 @@ func RegisterRoutes(
 	protected.Use(AuthMiddleware(tokenVerifier))
 
 	protected.GET("/me", handler.Me)
+	protected.PATCH("/me", handler.UpdateEmail)
+	protected.PATCH("/me/passwords", handler.ChangePassword)
 }

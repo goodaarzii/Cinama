@@ -10,6 +10,9 @@ import (
 type UserRepository interface {
 	Create(ctx context.Context, email, passwordHash string) (domain.User, error)
 	GetByEmail(ctx context.Context, email string) (domain.User, error)
+	GetByID(ctx context.Context, id string) (domain.User, error)
+	UpdateEmail(ctx context.Context, id, email string) (domain.User, error)
+	UpdatePassword(ctx context.Context, id, passwordHash string) error
 }
 
 type PasswordHasher interface {

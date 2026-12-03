@@ -110,10 +110,19 @@ func run() error {
 		passwordHasher,
 		jwtManager,
 	)
+	profileUseCase := identityapplication.NewProfileUseCase(userRepository)
+	updateEmailUseCase := identityapplication.NewUpdateEmailUseCase(userRepository)
+	changePasswordUseCase := identityapplication.NewChangePasswordUseCase(
+		userRepository,
+		passwordHasher,
+	)
 
 	identityHandler := identityhttp.NewHandler(
 		registerUseCase,
 		loginUseCase,
+		profileUseCase,
+		updateEmailUseCase,
+		changePasswordUseCase,
 	)
 
 	// -----------------------------------------
