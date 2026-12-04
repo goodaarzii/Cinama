@@ -1,0 +1,168 @@
+package http
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"github.com/goodaarzii/Cinama/internal/modules/catalog/application"
+	"github.com/goodaarzii/Cinama/internal/modules/catalog/domain"
+)
+
+type listTitlesStub struct {
+	filter application.TitleFilter
+	page   application.PageRequest
+	calls  int
+	titles []domain.Title
+	err    error
+}
+
+func (s *listTitlesStub) Execute(
+	_ context.Context,
+	filter application.TitleFilter,
+	page application.PageRequest,
+) ([]domain.Title, application.PageMetadata, error) {
+	s.calls++
+	s.filter = filter
+	s.page = page
+	return s.titles, application.PageMetadata{Page: 2, PageSize: 5, TotalCount: 6, TotalPages: 2}, s.err
+}
+
+type getTitleStub struct {
+	title domain.Title
+	err   error
+}
+
+func (s getTitleStub) Execute(context.Context, string) (domain.Title, error) {
+	return s.title, s.err
+}
+
+type listGenresStub struct{}
+
+func (listGenresStub) Execute(context.Context) ([]domain.Genre, error) {
+	return nil, nil
+}
+
+type listPeopleStub struct{}
+
+func (listPeopleStub) Execute(
+	context.Context,
+	*string,
+	application.PageRequest,
+) ([]domain.Person, application.PageMetadata, error) {
+	return nil, application.PageMetadata{}, nil
+}
+
+type getPersonStub struct{}
+
+func (getPersonStub) Execute(context.Context, string) (domain.Person, error) {
+	return domain.Person{}, nil
+}
+
+type listSeasonsStub struct{}
+
+func (listSeasonsStub) Execute(context.Context, string) ([]domain.Season, error) {
+	return nil, nil
+}
+
+type listEpisodesStub struct{}
+
+func (listEpisodesStub) Execute(context.Context, string) ([]domain.Episode, error) {
+	return nil, nil
+}
+
+func newTestHandler(listTitles ListTitlesUseCase, getTitle GetTitleUseCase) *Handler {
+	return NewHandler(
+		listTitles,
+		getTitle,
+		listGenresStub{},
+		listPeopleStub{},
+		getPersonStub{},
+		listSeasonsStub{},
+		listEpisodesStub{},
+	)
+}
+
+func TestListTitlesBindsFiltersAndReturnsPagination(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	search := "Arrival"
+	title := domain.Title{
+		ID:          "title-1",
+		Type:        domain.ContentTypeMovie,
+		Title:       "Arrival",
+		Description: "A science fiction film",
+		ReleaseDate: time.Date(2016, time.November, 11, 0, 0, 0, 0, time.UTC),
+		Genres:      []domain.Genre{{ID: "genre-1", Name: "Drama", Slug: "drama"}},
+	}
+	useCase := &listTitlesStub{titles: []domain.Title{title}}
+	router := gin.New()
+	RegisterRoutes(router.Group("/api/v1/catalog"), newTestHandler(useCase, getTitleStub{}))
+
+	request := httptest.NewRequest(
+		http.MethodGet,
+		"/api/v1/catalog/titles?q=Arrival&type=MOVIE&year=2016&genre=drama&sort=title&order=asc&page=2&page_size=5",
+		nil,
+	)
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+
+	if response.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d; body: %s", response.Code, http.StatusOK, response.Body.String())
+	}
+	if useCase.calls != 1 || useCase.filter.Search == nil || *useCase.filter.Search != search {
+		t.Fatalf("search filter = %v, calls = %d, want %q and one call", useCase.filter.Search, useCase.calls, search)
+	}
+	if useCase.filter.Type == nil || *useCase.filter.Type != domain.ContentType("MOVIE") {
+		t.Fatalf("content type filter = %v, want MOVIE passed to use case", useCase.filter.Type)
+	}
+	if useCase.filter.Year == nil || *useCase.filter.Year != 2016 || useCase.page.Page != 2 || useCase.page.PageSize != 5 {
+		t.Fatalf("year or page values = (%v, %+v), want 2016 and page 2 size 5", useCase.filter.Year, useCase.page)
+	}
+
+	var result ListTitlesResponse
+	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if result.Pagination.TotalCount != 6 || len(result.Titles) != 1 || result.Titles[0].ReleaseDate != "2016-11-11" {
+		t.Fatalf("response = %+v, want one title, date and pagination", result)
+	}
+}
+
+func TestListTitlesRejectsInvalidPageBeforeUseCase(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	useCase := &listTitlesStub{}
+	router := gin.New()
+	RegisterRoutes(router.Group("/catalog"), newTestHandler(useCase, getTitleStub{}))
+
+	request := httptest.NewRequest(http.MethodGet, "/catalog/titles?page_size=0", nil)
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+
+	if response.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want %d", response.Code, http.StatusBadRequest)
+	}
+	if useCase.calls != 0 {
+		t.Fatal("list titles use case was called with invalid pagination")
+	}
+}
+
+func TestGetTitleMapsMissingTitleToNotFound(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	RegisterRoutes(router.Group("/catalog"), newTestHandler(
+		&listTitlesStub{},
+		getTitleStub{err: domain.ErrTitleNotFound},
+	))
+
+	request := httptest.NewRequest(http.MethodGet, "/catalog/titles/missing", nil)
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+
+	if response.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want %d", response.Code, http.StatusNotFound)
+	}
+}

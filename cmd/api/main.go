@@ -14,6 +14,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	catalogapplication "github.com/goodaarzii/Cinama/internal/modules/catalog/application"
+	catalogpostgres "github.com/goodaarzii/Cinama/internal/modules/catalog/infrastructure/postgres"
+	cataloghttp "github.com/goodaarzii/Cinama/internal/modules/catalog/transport/http"
 	identitypostgres "github.com/goodaarzii/Cinama/internal/modules/identity/infrastructure/postgres"
 	identitysecurity "github.com/goodaarzii/Cinama/internal/modules/identity/infrastructure/security"
 	identityhttp "github.com/goodaarzii/Cinama/internal/modules/identity/transport/http"
@@ -88,6 +91,7 @@ func run() error {
 		queries,
 	)
 	profileRepository := profilespostgres.NewProfileRepository(queries)
+	catalogRepository := catalogpostgres.NewCatalogRepository(queries)
 
 	// -----------------------------------------
 	// 5. Password hashing
@@ -136,6 +140,15 @@ func run() error {
 		profilesapplication.NewUpdateProfileUseCase(profileRepository),
 		profilesapplication.NewDeleteProfileUseCase(profileRepository),
 	)
+	catalogHandler := cataloghttp.NewHandler(
+		catalogapplication.NewListTitlesUseCase(catalogRepository),
+		catalogapplication.NewGetTitleUseCase(catalogRepository),
+		catalogapplication.NewListGenresUseCase(catalogRepository),
+		catalogapplication.NewListPeopleUseCase(catalogRepository),
+		catalogapplication.NewGetPersonUseCase(catalogRepository),
+		catalogapplication.NewListSeasonsUseCase(catalogRepository),
+		catalogapplication.NewListEpisodesUseCase(catalogRepository),
+	)
 
 	// -----------------------------------------
 	// 8. HTTP router
@@ -145,6 +158,7 @@ func run() error {
 		pool,
 		identityHandler,
 		profilesHandler,
+		catalogHandler,
 		jwtManager,
 	)
 

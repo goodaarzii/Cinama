@@ -3,6 +3,7 @@ package httptransport
 import (
 	"github.com/gin-gonic/gin"
 
+	cataloghttp "github.com/goodaarzii/Cinama/internal/modules/catalog/transport/http"
 	healthhttp "github.com/goodaarzii/Cinama/internal/modules/health/transport/http"
 	identityhttp "github.com/goodaarzii/Cinama/internal/modules/identity/transport/http"
 	profileshttp "github.com/goodaarzii/Cinama/internal/modules/profiles/transport/http"
@@ -16,6 +17,7 @@ func NewRouter(
 	dbPinger healthhttp.DBPinger,
 	identityHandler *identityhttp.Handler,
 	profilesHandler *profileshttp.Handler,
+	catalogHandler *cataloghttp.Handler,
 	tokenVerifier TokenVerifier,
 ) *gin.Engine {
 	router := gin.New()
@@ -40,6 +42,9 @@ func NewRouter(
 
 	profiles := api.Group("/profiles")
 	profileshttp.RegisterRoutes(profiles, profilesHandler, tokenVerifier)
+
+	catalog := api.Group("/catalog")
+	cataloghttp.RegisterRoutes(catalog, catalogHandler)
 
 	return router
 }

@@ -8,12 +8,77 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type Episode struct {
+	ID             pgtype.UUID        `json:"id"`
+	SeasonID       pgtype.UUID        `json:"season_id"`
+	EpisodeNumber  int32              `json:"episode_number"`
+	Title          string             `json:"title"`
+	Description    string             `json:"description"`
+	ReleaseDate    pgtype.Date        `json:"release_date"`
+	RuntimeMinutes pgtype.Int4        `json:"runtime_minutes"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+type Genre struct {
+	ID        pgtype.UUID        `json:"id"`
+	Name      string             `json:"name"`
+	Slug      string             `json:"slug"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
+type Person struct {
+	ID              pgtype.UUID        `json:"id"`
+	Name            string             `json:"name"`
+	Biography       string             `json:"biography"`
+	ProfileImageUrl pgtype.Text        `json:"profile_image_url"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+}
+
 type Profile struct {
 	ID        pgtype.UUID        `json:"id"`
 	UserID    pgtype.UUID        `json:"user_id"`
 	Name      string             `json:"name"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+}
+
+type Season struct {
+	ID           pgtype.UUID        `json:"id"`
+	TitleID      pgtype.UUID        `json:"title_id"`
+	SeasonNumber int32              `json:"season_number"`
+	Name         string             `json:"name"`
+	ReleaseDate  pgtype.Date        `json:"release_date"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+}
+
+type Title struct {
+	ID             pgtype.UUID        `json:"id"`
+	Type           string             `json:"type"`
+	Title          string             `json:"title"`
+	Description    string             `json:"description"`
+	ReleaseDate    pgtype.Date        `json:"release_date"`
+	RuntimeMinutes pgtype.Int4        `json:"runtime_minutes"`
+	MaturityRating pgtype.Text        `json:"maturity_rating"`
+	PosterUrl      pgtype.Text        `json:"poster_url"`
+	BackdropUrl    pgtype.Text        `json:"backdrop_url"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+type TitleCast struct {
+	TitleID       pgtype.UUID `json:"title_id"`
+	PersonID      pgtype.UUID `json:"person_id"`
+	Role          string      `json:"role"`
+	CharacterName pgtype.Text `json:"character_name"`
+	BillingOrder  int32       `json:"billing_order"`
+}
+
+type TitleGenre struct {
+	TitleID pgtype.UUID `json:"title_id"`
+	GenreID pgtype.UUID `json:"genre_id"`
 }
 
 type User struct {

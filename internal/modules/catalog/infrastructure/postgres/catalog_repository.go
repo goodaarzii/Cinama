@@ -1,0 +1,389 @@
+package postgres
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/goodaarzii/Cinama/internal/modules/catalog/application"
+	"github.com/goodaarzii/Cinama/internal/modules/catalog/domain"
+	db "github.com/goodaarzii/Cinama/internal/platform/postgres/sqlc"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+type CatalogRepository struct {
+	queries *db.Queries
+}
+
+func NewCatalogRepository(queries *db.Queries) *CatalogRepository {
+	return &CatalogRepository{queries: queries}
+}
+
+func (r *CatalogRepository) ListTitles(
+	ctx context.Context,
+	filter application.TitleFilter,
+	page application.PageRequest,
+) ([]domain.Title, int64, error) {
+	rows, err := r.queries.ListCatalogTitles(ctx, db.ListCatalogTitlesParams{
+		Search:      nullableText(filter.Search),
+		ContentType: nullableContentType(filter.Type),
+		Year:        nullableInt32(filter.Year),
+		GenreSlug:   nullableText(filter.Genre),
+		SortBy:      filter.SortBy,
+		SortOrder:   filter.SortOrder,
+		PageOffset:  page.Offset,
+		PageSize:    page.PageSize,
+	})
+	if err != nil {
+		return nil, 0, fmt.Errorf("list catalog titles: %w", err)
+	}
+
+	totalCount, err := r.queries.CountCatalogTitles(ctx, db.CountCatalogTitlesParams{
+		Search:      nullableText(filter.Search),
+		ContentType: nullableContentType(filter.Type),
+		Year:        nullableInt32(filter.Year),
+		GenreSlug:   nullableText(filter.Genre),
+	})
+	if err != nil {
+		return nil, 0, fmt.Errorf("count catalog titles: %w", err)
+	}
+
+	titles := make([]domain.Title, 0, len(rows))
+	for _, row := range rows {
+		titles = append(titles, toDomainTitle(
+			row.ID,
+			row.Type,
+			row.Title,
+			row.Description,
+			row.ReleaseDate,
+			row.RuntimeMinutes,
+			row.MaturityRating,
+			row.PosterUrl,
+			row.BackdropUrl,
+			row.CreatedAt,
+			row.UpdatedAt,
+		))
+	}
+
+	return titles, totalCount, nil
+}
+
+func (r *CatalogRepository) GetTitleByID(
+	ctx context.Context,
+	titleID string,
+) (domain.Title, error) {
+	parsedID, err := parseUUID(titleID)
+	if err != nil {
+		return domain.Title{}, domain.ErrTitleNotFound
+	}
+
+	row, err := r.queries.GetCatalogTitleByID(ctx, parsedID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return domain.Title{}, domain.ErrTitleNotFound
+		}
+		return domain.Title{}, fmt.Errorf("get catalog title by id: %w", err)
+	}
+
+	return toDomainTitle(
+		row.ID,
+		row.Type,
+		row.Title,
+		row.Description,
+		row.ReleaseDate,
+		row.RuntimeMinutes,
+		row.MaturityRating,
+		row.PosterUrl,
+		row.BackdropUrl,
+		row.CreatedAt,
+		row.UpdatedAt,
+	), nil
+}
+
+func (r *CatalogRepository) ListGenres(ctx context.Context) ([]domain.Genre, error) {
+	rows, err := r.queries.ListGenres(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list catalog genres: %w", err)
+	}
+
+	genres := make([]domain.Genre, 0, len(rows))
+	for _, row := range rows {
+		genres = append(genres, domain.Genre{ID: row.ID, Name: row.Name, Slug: row.Slug})
+	}
+	return genres, nil
+}
+
+func (r *CatalogRepository) ListGenresByTitleID(
+	ctx context.Context,
+	titleID string,
+) ([]domain.Genre, error) {
+	parsedID, err := parseUUID(titleID)
+	if err != nil {
+		return nil, domain.ErrTitleNotFound
+	}
+
+	rows, err := r.queries.ListGenresByTitleID(ctx, parsedID)
+	if err != nil {
+		return nil, fmt.Errorf("list genres for title: %w", err)
+	}
+
+	genres := make([]domain.Genre, 0, len(rows))
+	for _, row := range rows {
+		genres = append(genres, domain.Genre{ID: row.ID, Name: row.Name, Slug: row.Slug})
+	}
+	return genres, nil
+}
+
+func (r *CatalogRepository) ListCastByTitleID(
+	ctx context.Context,
+	titleID string,
+) ([]domain.CastMember, error) {
+	parsedID, err := parseUUID(titleID)
+	if err != nil {
+		return nil, domain.ErrTitleNotFound
+	}
+
+	rows, err := r.queries.ListTitleCast(ctx, parsedID)
+	if err != nil {
+		return nil, fmt.Errorf("list title cast: %w", err)
+	}
+
+	cast := make([]domain.CastMember, 0, len(rows))
+	for _, row := range rows {
+		cast = append(cast, domain.CastMember{
+			PersonID:      row.PersonID,
+			Name:          row.Name,
+			Role:          row.Role,
+			CharacterName: nullableString(row.CharacterName),
+			BillingOrder:  row.BillingOrder,
+		})
+	}
+	return cast, nil
+}
+
+func (r *CatalogRepository) ListPeople(
+	ctx context.Context,
+	search *string,
+	page application.PageRequest,
+) ([]domain.Person, int64, error) {
+	rows, err := r.queries.ListCatalogPeople(ctx, db.ListCatalogPeopleParams{
+		Search:     nullableText(search),
+		PageOffset: page.Offset,
+		PageSize:   page.PageSize,
+	})
+	if err != nil {
+		return nil, 0, fmt.Errorf("list catalog people: %w", err)
+	}
+
+	totalCount, err := r.queries.CountCatalogPeople(ctx, nullableText(search))
+	if err != nil {
+		return nil, 0, fmt.Errorf("count catalog people: %w", err)
+	}
+
+	people := make([]domain.Person, 0, len(rows))
+	for _, row := range rows {
+		people = append(people, domain.Person{
+			ID:              row.ID,
+			Name:            row.Name,
+			Biography:       row.Biography,
+			ProfileImageURL: nullableString(row.ProfileImageUrl),
+		})
+	}
+	return people, totalCount, nil
+}
+
+func (r *CatalogRepository) GetPersonByID(
+	ctx context.Context,
+	personID string,
+) (domain.Person, error) {
+	parsedID, err := parseUUID(personID)
+	if err != nil {
+		return domain.Person{}, domain.ErrPersonNotFound
+	}
+
+	row, err := r.queries.GetCatalogPersonByID(ctx, parsedID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return domain.Person{}, domain.ErrPersonNotFound
+		}
+		return domain.Person{}, fmt.Errorf("get catalog person by id: %w", err)
+	}
+
+	return domain.Person{
+		ID:              row.ID,
+		Name:            row.Name,
+		Biography:       row.Biography,
+		ProfileImageURL: nullableString(row.ProfileImageUrl),
+	}, nil
+}
+
+func (r *CatalogRepository) ListSeasonsByTitleID(
+	ctx context.Context,
+	titleID string,
+) ([]domain.Season, error) {
+	parsedID, err := parseUUID(titleID)
+	if err != nil {
+		return nil, domain.ErrTitleNotFound
+	}
+
+	rows, err := r.queries.ListSeasonsByTitleID(ctx, parsedID)
+	if err != nil {
+		return nil, fmt.Errorf("list seasons by title id: %w", err)
+	}
+
+	seasons := make([]domain.Season, 0, len(rows))
+	for _, row := range rows {
+		seasons = append(seasons, domain.Season{
+			ID:           row.ID,
+			TitleID:      row.TitleID,
+			SeasonNumber: row.SeasonNumber,
+			Name:         row.Name,
+			ReleaseDate:  nullableDate(row.ReleaseDate),
+			CreatedAt:    row.CreatedAt.Time,
+			UpdatedAt:    row.UpdatedAt.Time,
+		})
+	}
+	return seasons, nil
+}
+
+func (r *CatalogRepository) GetSeasonByID(
+	ctx context.Context,
+	seasonID string,
+) (domain.Season, error) {
+	parsedID, err := parseUUID(seasonID)
+	if err != nil {
+		return domain.Season{}, domain.ErrSeasonNotFound
+	}
+
+	row, err := r.queries.GetSeasonByID(ctx, parsedID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return domain.Season{}, domain.ErrSeasonNotFound
+		}
+		return domain.Season{}, fmt.Errorf("get season by id: %w", err)
+	}
+
+	return domain.Season{
+		ID:           row.ID,
+		TitleID:      row.TitleID,
+		SeasonNumber: row.SeasonNumber,
+		Name:         row.Name,
+		ReleaseDate:  nullableDate(row.ReleaseDate),
+		CreatedAt:    row.CreatedAt.Time,
+		UpdatedAt:    row.UpdatedAt.Time,
+	}, nil
+}
+
+func (r *CatalogRepository) ListEpisodesBySeasonID(
+	ctx context.Context,
+	seasonID string,
+) ([]domain.Episode, error) {
+	parsedID, err := parseUUID(seasonID)
+	if err != nil {
+		return nil, domain.ErrSeasonNotFound
+	}
+
+	rows, err := r.queries.ListEpisodesBySeasonID(ctx, parsedID)
+	if err != nil {
+		return nil, fmt.Errorf("list episodes by season id: %w", err)
+	}
+
+	episodes := make([]domain.Episode, 0, len(rows))
+	for _, row := range rows {
+		episodes = append(episodes, domain.Episode{
+			ID:             row.ID,
+			SeasonID:       row.SeasonID,
+			EpisodeNumber:  row.EpisodeNumber,
+			Title:          row.Title,
+			Description:    row.Description,
+			ReleaseDate:    nullableDate(row.ReleaseDate),
+			RuntimeMinutes: nullableInt32FromPg(row.RuntimeMinutes),
+			CreatedAt:      row.CreatedAt.Time,
+			UpdatedAt:      row.UpdatedAt.Time,
+		})
+	}
+	return episodes, nil
+}
+
+func parseUUID(id string) (pgtype.UUID, error) {
+	var parsedID pgtype.UUID
+	if err := parsedID.Scan(id); err != nil {
+		return pgtype.UUID{}, err
+	}
+	return parsedID, nil
+}
+
+func nullableText(value *string) pgtype.Text {
+	if value == nil {
+		return pgtype.Text{}
+	}
+	return pgtype.Text{String: *value, Valid: true}
+}
+
+func nullableContentType(value *domain.ContentType) pgtype.Text {
+	if value == nil {
+		return pgtype.Text{}
+	}
+	return pgtype.Text{String: string(*value), Valid: true}
+}
+
+func nullableInt32(value *int32) pgtype.Int4 {
+	if value == nil {
+		return pgtype.Int4{}
+	}
+	return pgtype.Int4{Int32: *value, Valid: true}
+}
+
+func toDomainTitle(
+	id string,
+	contentType string,
+	title string,
+	description string,
+	releaseDate pgtype.Date,
+	runtimeMinutes pgtype.Int4,
+	maturityRating pgtype.Text,
+	posterURL pgtype.Text,
+	backdropURL pgtype.Text,
+	createdAt pgtype.Timestamptz,
+	updatedAt pgtype.Timestamptz,
+) domain.Title {
+	return domain.Title{
+		ID:             id,
+		Type:           domain.ContentType(contentType),
+		Title:          title,
+		Description:    description,
+		ReleaseDate:    releaseDate.Time,
+		RuntimeMinutes: nullableInt32FromPg(runtimeMinutes),
+		MaturityRating: nullableString(maturityRating),
+		PosterURL:      nullableString(posterURL),
+		BackdropURL:    nullableString(backdropURL),
+		CreatedAt:      createdAt.Time,
+		UpdatedAt:      updatedAt.Time,
+	}
+}
+
+func nullableInt32FromPg(value pgtype.Int4) *int32 {
+	if !value.Valid {
+		return nil
+	}
+	converted := value.Int32
+	return &converted
+}
+
+func nullableString(value pgtype.Text) *string {
+	if !value.Valid {
+		return nil
+	}
+	converted := value.String
+	return &converted
+}
+
+func nullableDate(value pgtype.Date) *time.Time {
+	if !value.Valid {
+		return nil
+	}
+	converted := value.Time
+	return &converted
+}

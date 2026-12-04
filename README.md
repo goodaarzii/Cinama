@@ -320,6 +320,8 @@ Profile selection is client-held: clients keep the selected profile ID and futur
 - Filtering.
 - Sorting.
 
+Catalog currently provides public read-only browse endpoints. See [Catalog API](docs/CATALOG_API.md) for routes, filters, and optional local sample data. Catalog authoring belongs to the future Admin module.
+
 ### Phase 6 — Subscription
 - Subscription plans.
 - User subscriptions.
