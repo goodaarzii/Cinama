@@ -1,6 +1,6 @@
 # Catalog API
 
-Catalog browsing endpoints are public. Catalog creation endpoints require a valid JWT for an account whose database role is `admin`; the role is checked on every write request.
+Catalog browsing endpoints are public. Catalog create, update, and delete endpoints require a valid JWT for an account whose database role is `admin`; the role is checked on every write request.
 
 Apply the schema and user-role migrations with `task migrate:up`. A new database has no catalog entries; you can either use the admin endpoints below or execute `seeds/catalog_demo.sql` against the same database used by the API. The fixture is safe to run more than once and creates a sample movie, series, genres, cast, season, and episodes.
 
@@ -22,6 +22,16 @@ The API base URL is `http://localhost:8080/api/v1`.
 | `POST` | `/admin/catalog/titles` | Create a movie or series, optionally with genre and cast links (admin) |
 | `POST` | `/admin/catalog/titles/{titleId}/seasons` | Create a season for a series (admin) |
 | `POST` | `/admin/catalog/seasons/{seasonId}/episodes` | Create an episode in a series season (admin) |
+| `PATCH` | `/admin/catalog/genres/{genreId}` | Update a genre (admin) |
+| `DELETE` | `/admin/catalog/genres/{genreId}` | Delete an unreferenced genre (admin) |
+| `PATCH` | `/admin/catalog/people/{personId}` | Update a person (admin) |
+| `DELETE` | `/admin/catalog/people/{personId}` | Delete an unreferenced person (admin) |
+| `PATCH` | `/admin/catalog/titles/{titleId}` | Update title metadata and/or genre/cast links (admin) |
+| `DELETE` | `/admin/catalog/titles/{titleId}` | Archive a title (admin) |
+| `PATCH` | `/admin/catalog/seasons/{seasonId}` | Update season metadata (admin) |
+| `DELETE` | `/admin/catalog/seasons/{seasonId}` | Archive a season (admin) |
+| `PATCH` | `/admin/catalog/episodes/{episodeId}` | Update episode metadata (admin) |
+| `DELETE` | `/admin/catalog/episodes/{episodeId}` | Archive an episode (admin) |
 
 All admin requests use `Authorization: Bearer {{token}}` and `Content-Type: application/json`. Create genres and people first if the title needs them; use their returned IDs in `genre_ids` and `cast[].person_id`. Dates use `YYYY-MM-DD`; image links must be absolute `http://` or `https://` URLs. Title creation and its genre/cast links are saved in one transaction.
 
@@ -59,6 +69,28 @@ Example request bodies:
 ```
 
 Create requests return `201 Created` with the created resource. Invalid input returns `400`, a non-admin account gets `403`, a missing referenced resource returns `404`, and duplicate genres/seasons/episodes return `409`.
+
+PATCH requests return `200 OK` with the updated resource. Fields omitted from the body stay unchanged. Send `null` to clear nullable values such as image URLs, maturity rating, runtime, and season/episode release dates; title `release_date` is required and cannot be cleared. Send an empty `genre_ids` or `cast` array to remove all links; these arrays cannot be `null`. Use `{"archived":false}` to restore a previously archived title, season, or episode. Invalid patches return `400`, missing resources return `404`, and uniqueness or reference conflicts return `409`.
+
+DELETE requests for titles, seasons, and episodes return `204 No Content` and archive the resource instead of removing its database row. Archived resources are hidden from public browsing; archiving a title also makes its seasons and episodes unavailable publicly without deleting them. Genre and person deletion is permanent and returns `409 Conflict` while any title still references that record, including archived titles.
+
+Example update bodies (title, person, season/episode, and restore respectively):
+
+```json
+{"title":"Updated Film","poster_url":null,"genre_ids":[],"cast":[]}
+```
+
+```json
+{"name":"Updated Performer","profile_image_url":null}
+```
+
+```json
+{"release_date":null}
+```
+
+```json
+{"archived":false}
+```
 
 The titles endpoint accepts these optional query parameters:
 

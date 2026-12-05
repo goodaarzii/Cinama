@@ -31,27 +31,83 @@ type CreateEpisodeUseCase interface {
 	Execute(context.Context, string, application.CreateEpisodeInput) (domain.Episode, error)
 }
 
+type UpdateTitleUseCase interface {
+	Execute(context.Context, string, application.UpdateTitleInput) (domain.Title, error)
+}
+
+type UpdateGenreUseCase interface {
+	Execute(context.Context, string, application.UpdateGenreInput) (domain.Genre, error)
+}
+
+type UpdatePersonUseCase interface {
+	Execute(context.Context, string, application.UpdatePersonInput) (domain.Person, error)
+}
+
+type UpdateSeasonUseCase interface {
+	Execute(context.Context, string, application.UpdateSeasonInput) (domain.Season, error)
+}
+
+type UpdateEpisodeUseCase interface {
+	Execute(context.Context, string, application.UpdateEpisodeInput) (domain.Episode, error)
+}
+
+type DeleteResourceUseCase interface {
+	Execute(context.Context, string) error
+}
+
+type AdminUseCases struct {
+	CreateTitle   CreateTitleUseCase
+	CreateGenre   CreateGenreUseCase
+	CreatePerson  CreatePersonUseCase
+	CreateSeason  CreateSeasonUseCase
+	CreateEpisode CreateEpisodeUseCase
+	UpdateTitle   UpdateTitleUseCase
+	UpdateGenre   UpdateGenreUseCase
+	UpdatePerson  UpdatePersonUseCase
+	UpdateSeason  UpdateSeasonUseCase
+	UpdateEpisode UpdateEpisodeUseCase
+	DeleteTitle   DeleteResourceUseCase
+	DeleteGenre   DeleteResourceUseCase
+	DeletePerson  DeleteResourceUseCase
+	DeleteSeason  DeleteResourceUseCase
+	DeleteEpisode DeleteResourceUseCase
+}
+
 type AdminHandler struct {
 	createTitle   CreateTitleUseCase
 	createGenre   CreateGenreUseCase
 	createPerson  CreatePersonUseCase
 	createSeason  CreateSeasonUseCase
 	createEpisode CreateEpisodeUseCase
+	updateTitle   UpdateTitleUseCase
+	updateGenre   UpdateGenreUseCase
+	updatePerson  UpdatePersonUseCase
+	updateSeason  UpdateSeasonUseCase
+	updateEpisode UpdateEpisodeUseCase
+	deleteTitle   DeleteResourceUseCase
+	deleteGenre   DeleteResourceUseCase
+	deletePerson  DeleteResourceUseCase
+	deleteSeason  DeleteResourceUseCase
+	deleteEpisode DeleteResourceUseCase
 }
 
-func NewAdminHandler(
-	createTitle CreateTitleUseCase,
-	createGenre CreateGenreUseCase,
-	createPerson CreatePersonUseCase,
-	createSeason CreateSeasonUseCase,
-	createEpisode CreateEpisodeUseCase,
-) *AdminHandler {
+func NewAdminHandler(useCases AdminUseCases) *AdminHandler {
 	return &AdminHandler{
-		createTitle:   createTitle,
-		createGenre:   createGenre,
-		createPerson:  createPerson,
-		createSeason:  createSeason,
-		createEpisode: createEpisode,
+		createTitle:   useCases.CreateTitle,
+		createGenre:   useCases.CreateGenre,
+		createPerson:  useCases.CreatePerson,
+		createSeason:  useCases.CreateSeason,
+		createEpisode: useCases.CreateEpisode,
+		updateTitle:   useCases.UpdateTitle,
+		updateGenre:   useCases.UpdateGenre,
+		updatePerson:  useCases.UpdatePerson,
+		updateSeason:  useCases.UpdateSeason,
+		updateEpisode: useCases.UpdateEpisode,
+		deleteTitle:   useCases.DeleteTitle,
+		deleteGenre:   useCases.DeleteGenre,
+		deletePerson:  useCases.DeletePerson,
+		deleteSeason:  useCases.DeleteSeason,
+		deleteEpisode: useCases.DeleteEpisode,
 	}
 }
 

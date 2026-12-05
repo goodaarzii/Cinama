@@ -18,6 +18,7 @@ type Episode struct {
 	RuntimeMinutes pgtype.Int4        `json:"runtime_minutes"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+	ArchivedAt     pgtype.Timestamptz `json:"archived_at"`
 }
 
 type Genre struct {
@@ -52,6 +53,7 @@ type Season struct {
 	ReleaseDate  pgtype.Date        `json:"release_date"`
 	CreatedAt    pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+	ArchivedAt   pgtype.Timestamptz `json:"archived_at"`
 }
 
 type Title struct {
@@ -66,6 +68,7 @@ type Title struct {
 	BackdropUrl    pgtype.Text        `json:"backdrop_url"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+	ArchivedAt     pgtype.Timestamptz `json:"archived_at"`
 }
 
 type TitleCast struct {

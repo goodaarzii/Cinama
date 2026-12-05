@@ -82,6 +82,7 @@ type TitleResponse struct {
 	BackdropURL    *string         `json:"backdrop_url,omitempty"`
 	CreatedAt      time.Time       `json:"created_at"`
 	UpdatedAt      time.Time       `json:"updated_at"`
+	Archived       bool            `json:"archived"`
 	Genres         []GenreResponse `json:"genres,omitempty"`
 	Cast           []CastResponse  `json:"cast,omitempty"`
 }
@@ -115,6 +116,7 @@ type SeasonResponse struct {
 	ReleaseDate  *string   `json:"release_date"`
 	CreatedAt    time.Time `json:"created_at"`
 	UpdatedAt    time.Time `json:"updated_at"`
+	Archived     bool      `json:"archived"`
 }
 
 type EpisodeResponse struct {
@@ -127,6 +129,7 @@ type EpisodeResponse struct {
 	RuntimeMinutes *int32    `json:"runtime_minutes,omitempty"`
 	CreatedAt      time.Time `json:"created_at"`
 	UpdatedAt      time.Time `json:"updated_at"`
+	Archived       bool      `json:"archived"`
 }
 
 type ListTitlesResponse struct {
@@ -319,6 +322,7 @@ func toTitleResponse(title domain.Title) TitleResponse {
 		BackdropURL:    title.BackdropURL,
 		CreatedAt:      title.CreatedAt,
 		UpdatedAt:      title.UpdatedAt,
+		Archived:       title.Archived,
 	}
 	if title.Genres != nil {
 		response.Genres = make([]GenreResponse, 0, len(title.Genres))
@@ -363,6 +367,7 @@ func toSeasonResponse(season domain.Season) SeasonResponse {
 		ReleaseDate:  dateString(season.ReleaseDate),
 		CreatedAt:    season.CreatedAt,
 		UpdatedAt:    season.UpdatedAt,
+		Archived:     season.Archived,
 	}
 }
 
@@ -377,6 +382,7 @@ func toEpisodeResponse(episode domain.Episode) EpisodeResponse {
 		RuntimeMinutes: episode.RuntimeMinutes,
 		CreatedAt:      episode.CreatedAt,
 		UpdatedAt:      episode.UpdatedAt,
+		Archived:       episode.Archived,
 	}
 }
 
@@ -396,7 +402,8 @@ func writeCatalogError(c *gin.Context, err error) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid catalog input"})
 	case errors.Is(err, domain.ErrConflict):
 		c.JSON(http.StatusConflict, gin.H{"error": "catalog resource already exists"})
-	case errors.Is(err, domain.ErrTitleNotFound), errors.Is(err, domain.ErrPersonNotFound), errors.Is(err, domain.ErrSeasonNotFound):
+	case errors.Is(err, domain.ErrTitleNotFound), errors.Is(err, domain.ErrGenreNotFound), errors.Is(err, domain.ErrPersonNotFound),
+		errors.Is(err, domain.ErrSeasonNotFound), errors.Is(err, domain.ErrEpisodeNotFound):
 		c.JSON(http.StatusNotFound, gin.H{"error": "catalog resource not found"})
 	case errors.Is(err, domain.ErrReferenceNotFound):
 		c.JSON(http.StatusNotFound, gin.H{"error": "catalog reference not found"})

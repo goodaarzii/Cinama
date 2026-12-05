@@ -320,7 +320,7 @@ Profile selection is client-held: clients keep the selected profile ID and futur
 - Filtering.
 - Sorting.
 
-Catalog provides public browse endpoints and admin-only creation endpoints for titles and their related genres, people, seasons, and episodes. See [Catalog API](docs/CATALOG_API.md) for routes, filters, request bodies, and optional local sample data.
+Catalog provides public browse endpoints and admin-only create, update, and delete endpoints for titles and their related genres, people, seasons, and episodes. Titles, seasons, and episodes are archived rather than physically deleted; genres and people can only be deleted when no catalog records reference them. See [Catalog API](docs/CATALOG_API.md) for routes, filters, request bodies, and optional local sample data.
 
 ### Phase 6 — Subscription
 - Subscription plans.

@@ -29,21 +29,27 @@ func (routerTestRoleReader) GetRoleByID(_ context.Context, userID string) (domai
 	return domain.RoleUser, nil
 }
 
-func TestAdminCatalogCreationRequiresAdminAuthentication(t *testing.T) {
+func TestAdminCatalogWritesRequireAdminAuthentication(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	router := NewRouter(nil, nil, nil, nil, nil, routerTestTokenVerifier{}, routerTestRoleReader{})
 
 	tests := []struct {
 		name          string
+		method        string
+		path          string
 		authorization string
 		status        int
 	}{
-		{name: "missing token", status: http.StatusUnauthorized},
-		{name: "regular user", authorization: "Bearer regular-user-token", status: http.StatusForbidden},
+		{name: "create without token", method: http.MethodPost, path: "/api/v1/admin/catalog/titles", status: http.StatusUnauthorized},
+		{name: "create as regular user", method: http.MethodPost, path: "/api/v1/admin/catalog/titles", authorization: "Bearer regular-user-token", status: http.StatusForbidden},
+		{name: "update without token", method: http.MethodPatch, path: "/api/v1/admin/catalog/titles/title-id", status: http.StatusUnauthorized},
+		{name: "update as regular user", method: http.MethodPatch, path: "/api/v1/admin/catalog/titles/title-id", authorization: "Bearer regular-user-token", status: http.StatusForbidden},
+		{name: "delete without token", method: http.MethodDelete, path: "/api/v1/admin/catalog/genres/genre-id", status: http.StatusUnauthorized},
+		{name: "delete as regular user", method: http.MethodDelete, path: "/api/v1/admin/catalog/genres/genre-id", authorization: "Bearer regular-user-token", status: http.StatusForbidden},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			request := httptest.NewRequest(http.MethodPost, "/api/v1/admin/catalog/titles", nil)
+			request := httptest.NewRequest(test.method, test.path, nil)
 			if test.authorization != "" {
 				request.Header.Set("Authorization", test.authorization)
 			}

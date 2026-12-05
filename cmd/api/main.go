@@ -149,13 +149,23 @@ func run() error {
 		catalogapplication.NewListSeasonsUseCase(catalogRepository),
 		catalogapplication.NewListEpisodesUseCase(catalogRepository),
 	)
-	catalogAdminHandler := cataloghttp.NewAdminHandler(
-		catalogapplication.NewCreateTitleUseCase(catalogRepository),
-		catalogapplication.NewCreateGenreUseCase(catalogRepository),
-		catalogapplication.NewCreatePersonUseCase(catalogRepository),
-		catalogapplication.NewCreateSeasonUseCase(catalogRepository, catalogRepository),
-		catalogapplication.NewCreateEpisodeUseCase(catalogRepository, catalogRepository),
-	)
+	catalogAdminHandler := cataloghttp.NewAdminHandler(cataloghttp.AdminUseCases{
+		CreateTitle:   catalogapplication.NewCreateTitleUseCase(catalogRepository),
+		CreateGenre:   catalogapplication.NewCreateGenreUseCase(catalogRepository),
+		CreatePerson:  catalogapplication.NewCreatePersonUseCase(catalogRepository),
+		CreateSeason:  catalogapplication.NewCreateSeasonUseCase(catalogRepository, catalogRepository),
+		CreateEpisode: catalogapplication.NewCreateEpisodeUseCase(catalogRepository, catalogRepository),
+		UpdateTitle:   catalogapplication.NewUpdateTitleUseCase(catalogRepository),
+		UpdateGenre:   catalogapplication.NewUpdateGenreUseCase(catalogRepository),
+		UpdatePerson:  catalogapplication.NewUpdatePersonUseCase(catalogRepository),
+		UpdateSeason:  catalogapplication.NewUpdateSeasonUseCase(catalogRepository),
+		UpdateEpisode: catalogapplication.NewUpdateEpisodeUseCase(catalogRepository),
+		DeleteTitle:   catalogapplication.NewDeleteTitleUseCase(catalogRepository),
+		DeleteGenre:   catalogapplication.NewDeleteGenreUseCase(catalogRepository),
+		DeletePerson:  catalogapplication.NewDeletePersonUseCase(catalogRepository),
+		DeleteSeason:  catalogapplication.NewDeleteSeasonUseCase(catalogRepository),
+		DeleteEpisode: catalogapplication.NewDeleteEpisodeUseCase(catalogRepository),
+	})
 
 	// -----------------------------------------
 	// 8. HTTP router

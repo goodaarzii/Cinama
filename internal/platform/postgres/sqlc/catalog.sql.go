@@ -56,6 +56,45 @@ func (q *Queries) AddCatalogTitleGenre(ctx context.Context, arg AddCatalogTitleG
 	return err
 }
 
+const archiveCatalogEpisode = `-- name: ArchiveCatalogEpisode :execrows
+UPDATE episodes SET archived_at = COALESCE(archived_at, NOW()), updated_at = NOW()
+WHERE id = $1::uuid
+`
+
+func (q *Queries) ArchiveCatalogEpisode(ctx context.Context, id pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, archiveCatalogEpisode, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const archiveCatalogSeason = `-- name: ArchiveCatalogSeason :execrows
+UPDATE seasons SET archived_at = COALESCE(archived_at, NOW()), updated_at = NOW()
+WHERE id = $1::uuid
+`
+
+func (q *Queries) ArchiveCatalogSeason(ctx context.Context, id pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, archiveCatalogSeason, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const archiveCatalogTitle = `-- name: ArchiveCatalogTitle :execrows
+UPDATE titles SET archived_at = COALESCE(archived_at, NOW()), updated_at = NOW()
+WHERE id = $1::uuid
+`
+
+func (q *Queries) ArchiveCatalogTitle(ctx context.Context, id pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, archiveCatalogTitle, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const countCatalogPeople = `-- name: CountCatalogPeople :one
 SELECT COUNT(*)::bigint
 FROM people
@@ -74,7 +113,8 @@ func (q *Queries) CountCatalogPeople(ctx context.Context, search pgtype.Text) (i
 const countCatalogTitles = `-- name: CountCatalogTitles :one
 SELECT COUNT(*)::bigint
 FROM titles AS t
-WHERE ($1::text IS NULL
+WHERE t.archived_at IS NULL
+  AND ($1::text IS NULL
        OR t.title ILIKE '%' || $1::text || '%'
        OR t.description ILIKE '%' || $1::text || '%')
   AND ($2::text IS NULL OR t.type = $2::text)
@@ -377,6 +417,72 @@ func (q *Queries) CreateCatalogTitle(ctx context.Context, arg CreateCatalogTitle
 	return i, err
 }
 
+const deleteCatalogGenre = `-- name: DeleteCatalogGenre :execrows
+DELETE FROM genres AS g
+WHERE g.id = $1::uuid
+  AND NOT EXISTS (SELECT 1 FROM title_genres AS tg WHERE tg.genre_id = g.id)
+`
+
+func (q *Queries) DeleteCatalogGenre(ctx context.Context, id pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteCatalogGenre, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteCatalogPerson = `-- name: DeleteCatalogPerson :execrows
+DELETE FROM people AS p
+WHERE p.id = $1::uuid
+  AND NOT EXISTS (SELECT 1 FROM title_cast AS tc WHERE tc.person_id = p.id)
+`
+
+func (q *Queries) DeleteCatalogPerson(ctx context.Context, id pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteCatalogPerson, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteCatalogTitleCast = `-- name: DeleteCatalogTitleCast :exec
+DELETE FROM title_cast WHERE title_id = $1::uuid
+`
+
+func (q *Queries) DeleteCatalogTitleCast(ctx context.Context, titleID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, deleteCatalogTitleCast, titleID)
+	return err
+}
+
+const deleteCatalogTitleGenres = `-- name: DeleteCatalogTitleGenres :exec
+DELETE FROM title_genres WHERE title_id = $1::uuid
+`
+
+func (q *Queries) DeleteCatalogTitleGenres(ctx context.Context, titleID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, deleteCatalogTitleGenres, titleID)
+	return err
+}
+
+const getCatalogGenreByID = `-- name: GetCatalogGenreByID :one
+SELECT id::text AS id, name, slug
+FROM genres
+WHERE id = $1::uuid
+LIMIT 1
+`
+
+type GetCatalogGenreByIDRow struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Slug string `json:"slug"`
+}
+
+func (q *Queries) GetCatalogGenreByID(ctx context.Context, id pgtype.UUID) (GetCatalogGenreByIDRow, error) {
+	row := q.db.QueryRow(ctx, getCatalogGenreByID, id)
+	var i GetCatalogGenreByIDRow
+	err := row.Scan(&i.ID, &i.Name, &i.Slug)
+	return i, err
+}
+
 const getCatalogPersonByID = `-- name: GetCatalogPersonByID :one
 SELECT id::text AS id, name, biography, profile_image_url
 FROM people
@@ -418,6 +524,7 @@ SELECT
     updated_at
 FROM titles
 WHERE id = $1::uuid
+  AND archived_at IS NULL
 LIMIT 1
 `
 
@@ -465,6 +572,8 @@ SELECT
     updated_at
 FROM seasons
 WHERE id = $1::uuid
+  AND archived_at IS NULL
+  AND EXISTS (SELECT 1 FROM titles AS t WHERE t.id = seasons.title_id AND t.archived_at IS NULL)
 LIMIT 1
 `
 
@@ -556,7 +665,8 @@ SELECT
     t.created_at,
     t.updated_at
 FROM titles AS t
-WHERE ($1::text IS NULL
+WHERE t.archived_at IS NULL
+  AND ($1::text IS NULL
        OR t.title ILIKE '%' || $1::text || '%'
        OR t.description ILIKE '%' || $1::text || '%')
   AND ($2::text IS NULL OR t.type = $2::text)
@@ -658,6 +768,15 @@ SELECT
     updated_at
 FROM episodes
 WHERE season_id = $1::uuid
+  AND archived_at IS NULL
+  AND EXISTS (
+      SELECT 1
+      FROM seasons AS s
+      JOIN titles AS t ON t.id = s.title_id
+      WHERE s.id = season_id
+        AND s.archived_at IS NULL
+        AND t.archived_at IS NULL
+  )
 ORDER BY episode_number, id
 `
 
@@ -780,6 +899,8 @@ SELECT
     updated_at
 FROM seasons
 WHERE title_id = $1::uuid
+  AND archived_at IS NULL
+  AND EXISTS (SELECT 1 FROM titles AS t WHERE t.id = title_id AND t.archived_at IS NULL)
 ORDER BY season_number, id
 `
 
@@ -866,4 +987,350 @@ func (q *Queries) ListTitleCast(ctx context.Context, titleID pgtype.UUID) ([]Lis
 		return nil, err
 	}
 	return items, nil
+}
+
+const updateCatalogEpisode = `-- name: UpdateCatalogEpisode :one
+UPDATE episodes
+SET episode_number = CASE WHEN $1::boolean THEN $2::integer ELSE episode_number END,
+    title = CASE WHEN $3::boolean THEN $4::varchar ELSE title END,
+    description = CASE WHEN $5::boolean THEN $6::text ELSE description END,
+    release_date = CASE WHEN $7::boolean THEN $8::date ELSE release_date END,
+    runtime_minutes = CASE WHEN $9::boolean THEN $10::integer ELSE runtime_minutes END,
+    archived_at = CASE
+        WHEN $11::boolean AND $12::boolean THEN COALESCE(archived_at, NOW())
+        WHEN $11::boolean THEN NULL
+        ELSE archived_at
+    END,
+    updated_at = NOW()
+WHERE id = $13::uuid
+RETURNING
+    id::text AS id,
+    season_id::text AS season_id,
+    episode_number,
+    title,
+    description,
+    release_date,
+    runtime_minutes,
+    created_at,
+    updated_at,
+    archived_at
+`
+
+type UpdateCatalogEpisodeParams struct {
+	EpisodeNumberSet  bool        `json:"episode_number_set"`
+	EpisodeNumber     int32       `json:"episode_number"`
+	TitleSet          bool        `json:"title_set"`
+	Title             string      `json:"title"`
+	DescriptionSet    bool        `json:"description_set"`
+	Description       string      `json:"description"`
+	ReleaseDateSet    bool        `json:"release_date_set"`
+	ReleaseDate       pgtype.Date `json:"release_date"`
+	RuntimeMinutesSet bool        `json:"runtime_minutes_set"`
+	RuntimeMinutes    pgtype.Int4 `json:"runtime_minutes"`
+	ArchivedSet       bool        `json:"archived_set"`
+	Archived          bool        `json:"archived"`
+	ID                pgtype.UUID `json:"id"`
+}
+
+type UpdateCatalogEpisodeRow struct {
+	ID             string             `json:"id"`
+	SeasonID       string             `json:"season_id"`
+	EpisodeNumber  int32              `json:"episode_number"`
+	Title          string             `json:"title"`
+	Description    string             `json:"description"`
+	ReleaseDate    pgtype.Date        `json:"release_date"`
+	RuntimeMinutes pgtype.Int4        `json:"runtime_minutes"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+	ArchivedAt     pgtype.Timestamptz `json:"archived_at"`
+}
+
+func (q *Queries) UpdateCatalogEpisode(ctx context.Context, arg UpdateCatalogEpisodeParams) (UpdateCatalogEpisodeRow, error) {
+	row := q.db.QueryRow(ctx, updateCatalogEpisode,
+		arg.EpisodeNumberSet,
+		arg.EpisodeNumber,
+		arg.TitleSet,
+		arg.Title,
+		arg.DescriptionSet,
+		arg.Description,
+		arg.ReleaseDateSet,
+		arg.ReleaseDate,
+		arg.RuntimeMinutesSet,
+		arg.RuntimeMinutes,
+		arg.ArchivedSet,
+		arg.Archived,
+		arg.ID,
+	)
+	var i UpdateCatalogEpisodeRow
+	err := row.Scan(
+		&i.ID,
+		&i.SeasonID,
+		&i.EpisodeNumber,
+		&i.Title,
+		&i.Description,
+		&i.ReleaseDate,
+		&i.RuntimeMinutes,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.ArchivedAt,
+	)
+	return i, err
+}
+
+const updateCatalogGenre = `-- name: UpdateCatalogGenre :one
+UPDATE genres
+SET name = CASE WHEN $1::boolean THEN $2::varchar ELSE name END,
+    slug = CASE WHEN $3::boolean THEN $4::varchar ELSE slug END
+WHERE id = $5::uuid
+RETURNING id::text AS id, name, slug
+`
+
+type UpdateCatalogGenreParams struct {
+	NameSet bool        `json:"name_set"`
+	Name    string      `json:"name"`
+	SlugSet bool        `json:"slug_set"`
+	Slug    string      `json:"slug"`
+	ID      pgtype.UUID `json:"id"`
+}
+
+type UpdateCatalogGenreRow struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Slug string `json:"slug"`
+}
+
+func (q *Queries) UpdateCatalogGenre(ctx context.Context, arg UpdateCatalogGenreParams) (UpdateCatalogGenreRow, error) {
+	row := q.db.QueryRow(ctx, updateCatalogGenre,
+		arg.NameSet,
+		arg.Name,
+		arg.SlugSet,
+		arg.Slug,
+		arg.ID,
+	)
+	var i UpdateCatalogGenreRow
+	err := row.Scan(&i.ID, &i.Name, &i.Slug)
+	return i, err
+}
+
+const updateCatalogPerson = `-- name: UpdateCatalogPerson :one
+UPDATE people
+SET name = CASE WHEN $1::boolean THEN $2::varchar ELSE name END,
+    biography = CASE WHEN $3::boolean THEN $4::text ELSE biography END,
+    profile_image_url = CASE WHEN $5::boolean THEN $6::text ELSE profile_image_url END,
+    updated_at = NOW()
+WHERE id = $7::uuid
+RETURNING id::text AS id, name, biography, profile_image_url
+`
+
+type UpdateCatalogPersonParams struct {
+	NameSet            bool        `json:"name_set"`
+	Name               string      `json:"name"`
+	BiographySet       bool        `json:"biography_set"`
+	Biography          string      `json:"biography"`
+	ProfileImageUrlSet bool        `json:"profile_image_url_set"`
+	ProfileImageUrl    pgtype.Text `json:"profile_image_url"`
+	ID                 pgtype.UUID `json:"id"`
+}
+
+type UpdateCatalogPersonRow struct {
+	ID              string      `json:"id"`
+	Name            string      `json:"name"`
+	Biography       string      `json:"biography"`
+	ProfileImageUrl pgtype.Text `json:"profile_image_url"`
+}
+
+func (q *Queries) UpdateCatalogPerson(ctx context.Context, arg UpdateCatalogPersonParams) (UpdateCatalogPersonRow, error) {
+	row := q.db.QueryRow(ctx, updateCatalogPerson,
+		arg.NameSet,
+		arg.Name,
+		arg.BiographySet,
+		arg.Biography,
+		arg.ProfileImageUrlSet,
+		arg.ProfileImageUrl,
+		arg.ID,
+	)
+	var i UpdateCatalogPersonRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Biography,
+		&i.ProfileImageUrl,
+	)
+	return i, err
+}
+
+const updateCatalogSeason = `-- name: UpdateCatalogSeason :one
+UPDATE seasons
+SET season_number = CASE WHEN $1::boolean THEN $2::integer ELSE season_number END,
+    name = CASE WHEN $3::boolean THEN $4::varchar ELSE name END,
+    release_date = CASE WHEN $5::boolean THEN $6::date ELSE release_date END,
+    archived_at = CASE
+        WHEN $7::boolean AND $8::boolean THEN COALESCE(archived_at, NOW())
+        WHEN $7::boolean THEN NULL
+        ELSE archived_at
+    END,
+    updated_at = NOW()
+WHERE id = $9::uuid
+RETURNING
+    id::text AS id,
+    title_id::text AS title_id,
+    season_number,
+    name,
+    release_date,
+    created_at,
+    updated_at,
+    archived_at
+`
+
+type UpdateCatalogSeasonParams struct {
+	SeasonNumberSet bool        `json:"season_number_set"`
+	SeasonNumber    int32       `json:"season_number"`
+	NameSet         bool        `json:"name_set"`
+	Name            string      `json:"name"`
+	ReleaseDateSet  bool        `json:"release_date_set"`
+	ReleaseDate     pgtype.Date `json:"release_date"`
+	ArchivedSet     bool        `json:"archived_set"`
+	Archived        bool        `json:"archived"`
+	ID              pgtype.UUID `json:"id"`
+}
+
+type UpdateCatalogSeasonRow struct {
+	ID           string             `json:"id"`
+	TitleID      string             `json:"title_id"`
+	SeasonNumber int32              `json:"season_number"`
+	Name         string             `json:"name"`
+	ReleaseDate  pgtype.Date        `json:"release_date"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+	ArchivedAt   pgtype.Timestamptz `json:"archived_at"`
+}
+
+func (q *Queries) UpdateCatalogSeason(ctx context.Context, arg UpdateCatalogSeasonParams) (UpdateCatalogSeasonRow, error) {
+	row := q.db.QueryRow(ctx, updateCatalogSeason,
+		arg.SeasonNumberSet,
+		arg.SeasonNumber,
+		arg.NameSet,
+		arg.Name,
+		arg.ReleaseDateSet,
+		arg.ReleaseDate,
+		arg.ArchivedSet,
+		arg.Archived,
+		arg.ID,
+	)
+	var i UpdateCatalogSeasonRow
+	err := row.Scan(
+		&i.ID,
+		&i.TitleID,
+		&i.SeasonNumber,
+		&i.Name,
+		&i.ReleaseDate,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.ArchivedAt,
+	)
+	return i, err
+}
+
+const updateCatalogTitle = `-- name: UpdateCatalogTitle :one
+UPDATE titles
+SET title = CASE WHEN $1::boolean THEN $2::varchar ELSE title END,
+    description = CASE WHEN $3::boolean THEN $4::text ELSE description END,
+    release_date = CASE WHEN $5::boolean THEN $6::date ELSE release_date END,
+    runtime_minutes = CASE WHEN $7::boolean THEN $8::integer ELSE runtime_minutes END,
+    maturity_rating = CASE WHEN $9::boolean THEN $10::varchar ELSE maturity_rating END,
+    poster_url = CASE WHEN $11::boolean THEN $12::text ELSE poster_url END,
+    backdrop_url = CASE WHEN $13::boolean THEN $14::text ELSE backdrop_url END,
+    archived_at = CASE
+        WHEN $15::boolean AND $16::boolean THEN COALESCE(archived_at, NOW())
+        WHEN $15::boolean THEN NULL
+        ELSE archived_at
+    END,
+    updated_at = NOW()
+WHERE id = $17::uuid
+RETURNING
+    id::text AS id,
+    type,
+    title,
+    description,
+    release_date,
+    runtime_minutes,
+    maturity_rating,
+    poster_url,
+    backdrop_url,
+    created_at,
+    updated_at,
+    archived_at
+`
+
+type UpdateCatalogTitleParams struct {
+	TitleSet          bool        `json:"title_set"`
+	Title             string      `json:"title"`
+	DescriptionSet    bool        `json:"description_set"`
+	Description       string      `json:"description"`
+	ReleaseDateSet    bool        `json:"release_date_set"`
+	ReleaseDate       pgtype.Date `json:"release_date"`
+	RuntimeMinutesSet bool        `json:"runtime_minutes_set"`
+	RuntimeMinutes    pgtype.Int4 `json:"runtime_minutes"`
+	MaturityRatingSet bool        `json:"maturity_rating_set"`
+	MaturityRating    pgtype.Text `json:"maturity_rating"`
+	PosterUrlSet      bool        `json:"poster_url_set"`
+	PosterUrl         pgtype.Text `json:"poster_url"`
+	BackdropUrlSet    bool        `json:"backdrop_url_set"`
+	BackdropUrl       pgtype.Text `json:"backdrop_url"`
+	ArchivedSet       bool        `json:"archived_set"`
+	Archived          bool        `json:"archived"`
+	ID                pgtype.UUID `json:"id"`
+}
+
+type UpdateCatalogTitleRow struct {
+	ID             string             `json:"id"`
+	Type           string             `json:"type"`
+	Title          string             `json:"title"`
+	Description    string             `json:"description"`
+	ReleaseDate    pgtype.Date        `json:"release_date"`
+	RuntimeMinutes pgtype.Int4        `json:"runtime_minutes"`
+	MaturityRating pgtype.Text        `json:"maturity_rating"`
+	PosterUrl      pgtype.Text        `json:"poster_url"`
+	BackdropUrl    pgtype.Text        `json:"backdrop_url"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+	ArchivedAt     pgtype.Timestamptz `json:"archived_at"`
+}
+
+func (q *Queries) UpdateCatalogTitle(ctx context.Context, arg UpdateCatalogTitleParams) (UpdateCatalogTitleRow, error) {
+	row := q.db.QueryRow(ctx, updateCatalogTitle,
+		arg.TitleSet,
+		arg.Title,
+		arg.DescriptionSet,
+		arg.Description,
+		arg.ReleaseDateSet,
+		arg.ReleaseDate,
+		arg.RuntimeMinutesSet,
+		arg.RuntimeMinutes,
+		arg.MaturityRatingSet,
+		arg.MaturityRating,
+		arg.PosterUrlSet,
+		arg.PosterUrl,
+		arg.BackdropUrlSet,
+		arg.BackdropUrl,
+		arg.ArchivedSet,
+		arg.Archived,
+		arg.ID,
+	)
+	var i UpdateCatalogTitleRow
+	err := row.Scan(
+		&i.ID,
+		&i.Type,
+		&i.Title,
+		&i.Description,
+		&i.ReleaseDate,
+		&i.RuntimeMinutes,
+		&i.MaturityRating,
+		&i.PosterUrl,
+		&i.BackdropUrl,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.ArchivedAt,
+	)
+	return i, err
 }

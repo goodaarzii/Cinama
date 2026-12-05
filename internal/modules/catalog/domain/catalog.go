@@ -21,6 +21,7 @@ type Title struct {
 	BackdropURL    *string
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
+	Archived       bool
 	Genres         []Genre
 	Cast           []CastMember
 }
@@ -54,6 +55,7 @@ type Season struct {
 	ReleaseDate  *time.Time
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
+	Archived     bool
 }
 
 type Episode struct {
@@ -66,4 +68,5 @@ type Episode struct {
 	RuntimeMinutes *int32
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
+	Archived       bool
 }

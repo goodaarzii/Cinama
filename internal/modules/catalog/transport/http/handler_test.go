@@ -102,13 +102,7 @@ func newTestHandler(listTitles ListTitlesUseCase, getTitle GetTitleUseCase) *Han
 }
 
 func newCreateTitleTestHandler(createTitle CreateTitleUseCase) *AdminHandler {
-	return NewAdminHandler(
-		createTitle,
-		nil,
-		nil,
-		nil,
-		nil,
-	)
+	return NewAdminHandler(AdminUseCases{CreateTitle: createTitle})
 }
 
 func TestListTitlesBindsFiltersAndReturnsPagination(t *testing.T) {
