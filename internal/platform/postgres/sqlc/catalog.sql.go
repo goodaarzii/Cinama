@@ -11,6 +11,51 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const addCatalogTitleCast = `-- name: AddCatalogTitleCast :exec
+INSERT INTO title_cast (title_id, person_id, role, character_name, billing_order)
+VALUES (
+    $1::uuid,
+    $2::uuid,
+    $3::varchar,
+    $4::varchar,
+    $5::integer
+)
+`
+
+type AddCatalogTitleCastParams struct {
+	TitleID       pgtype.UUID `json:"title_id"`
+	PersonID      pgtype.UUID `json:"person_id"`
+	Role          string      `json:"role"`
+	CharacterName pgtype.Text `json:"character_name"`
+	BillingOrder  int32       `json:"billing_order"`
+}
+
+func (q *Queries) AddCatalogTitleCast(ctx context.Context, arg AddCatalogTitleCastParams) error {
+	_, err := q.db.Exec(ctx, addCatalogTitleCast,
+		arg.TitleID,
+		arg.PersonID,
+		arg.Role,
+		arg.CharacterName,
+		arg.BillingOrder,
+	)
+	return err
+}
+
+const addCatalogTitleGenre = `-- name: AddCatalogTitleGenre :exec
+INSERT INTO title_genres (title_id, genre_id)
+VALUES ($1::uuid, $2::uuid)
+`
+
+type AddCatalogTitleGenreParams struct {
+	TitleID pgtype.UUID `json:"title_id"`
+	GenreID pgtype.UUID `json:"genre_id"`
+}
+
+func (q *Queries) AddCatalogTitleGenre(ctx context.Context, arg AddCatalogTitleGenreParams) error {
+	_, err := q.db.Exec(ctx, addCatalogTitleGenre, arg.TitleID, arg.GenreID)
+	return err
+}
+
 const countCatalogPeople = `-- name: CountCatalogPeople :one
 SELECT COUNT(*)::bigint
 FROM people
@@ -61,6 +106,275 @@ func (q *Queries) CountCatalogTitles(ctx context.Context, arg CountCatalogTitles
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const createCatalogEpisode = `-- name: CreateCatalogEpisode :one
+INSERT INTO episodes (season_id, episode_number, title, description, release_date, runtime_minutes)
+VALUES (
+    $1::uuid,
+    $2::integer,
+    $3::varchar,
+    $4::text,
+    $5::date,
+    $6::integer
+)
+RETURNING
+    id::text AS id,
+    season_id::text AS season_id,
+    episode_number,
+    title,
+    description,
+    release_date,
+    runtime_minutes,
+    created_at,
+    updated_at
+`
+
+type CreateCatalogEpisodeParams struct {
+	SeasonID       pgtype.UUID `json:"season_id"`
+	EpisodeNumber  int32       `json:"episode_number"`
+	Title          string      `json:"title"`
+	Description    string      `json:"description"`
+	ReleaseDate    pgtype.Date `json:"release_date"`
+	RuntimeMinutes pgtype.Int4 `json:"runtime_minutes"`
+}
+
+type CreateCatalogEpisodeRow struct {
+	ID             string             `json:"id"`
+	SeasonID       string             `json:"season_id"`
+	EpisodeNumber  int32              `json:"episode_number"`
+	Title          string             `json:"title"`
+	Description    string             `json:"description"`
+	ReleaseDate    pgtype.Date        `json:"release_date"`
+	RuntimeMinutes pgtype.Int4        `json:"runtime_minutes"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+func (q *Queries) CreateCatalogEpisode(ctx context.Context, arg CreateCatalogEpisodeParams) (CreateCatalogEpisodeRow, error) {
+	row := q.db.QueryRow(ctx, createCatalogEpisode,
+		arg.SeasonID,
+		arg.EpisodeNumber,
+		arg.Title,
+		arg.Description,
+		arg.ReleaseDate,
+		arg.RuntimeMinutes,
+	)
+	var i CreateCatalogEpisodeRow
+	err := row.Scan(
+		&i.ID,
+		&i.SeasonID,
+		&i.EpisodeNumber,
+		&i.Title,
+		&i.Description,
+		&i.ReleaseDate,
+		&i.RuntimeMinutes,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const createCatalogGenre = `-- name: CreateCatalogGenre :one
+INSERT INTO genres (name, slug)
+VALUES ($1::varchar, $2::varchar)
+RETURNING id::text AS id, name, slug
+`
+
+type CreateCatalogGenreParams struct {
+	Name string `json:"name"`
+	Slug string `json:"slug"`
+}
+
+type CreateCatalogGenreRow struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Slug string `json:"slug"`
+}
+
+func (q *Queries) CreateCatalogGenre(ctx context.Context, arg CreateCatalogGenreParams) (CreateCatalogGenreRow, error) {
+	row := q.db.QueryRow(ctx, createCatalogGenre, arg.Name, arg.Slug)
+	var i CreateCatalogGenreRow
+	err := row.Scan(&i.ID, &i.Name, &i.Slug)
+	return i, err
+}
+
+const createCatalogPerson = `-- name: CreateCatalogPerson :one
+INSERT INTO people (name, biography, profile_image_url)
+VALUES (
+    $1::varchar,
+    $2::text,
+    $3::text
+)
+RETURNING id::text AS id, name, biography, profile_image_url
+`
+
+type CreateCatalogPersonParams struct {
+	Name            string      `json:"name"`
+	Biography       string      `json:"biography"`
+	ProfileImageUrl pgtype.Text `json:"profile_image_url"`
+}
+
+type CreateCatalogPersonRow struct {
+	ID              string      `json:"id"`
+	Name            string      `json:"name"`
+	Biography       string      `json:"biography"`
+	ProfileImageUrl pgtype.Text `json:"profile_image_url"`
+}
+
+func (q *Queries) CreateCatalogPerson(ctx context.Context, arg CreateCatalogPersonParams) (CreateCatalogPersonRow, error) {
+	row := q.db.QueryRow(ctx, createCatalogPerson, arg.Name, arg.Biography, arg.ProfileImageUrl)
+	var i CreateCatalogPersonRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Biography,
+		&i.ProfileImageUrl,
+	)
+	return i, err
+}
+
+const createCatalogSeason = `-- name: CreateCatalogSeason :one
+INSERT INTO seasons (title_id, season_number, name, release_date)
+VALUES (
+    $1::uuid,
+    $2::integer,
+    $3::varchar,
+    $4::date
+)
+RETURNING
+    id::text AS id,
+    title_id::text AS title_id,
+    season_number,
+    name,
+    release_date,
+    created_at,
+    updated_at
+`
+
+type CreateCatalogSeasonParams struct {
+	TitleID      pgtype.UUID `json:"title_id"`
+	SeasonNumber int32       `json:"season_number"`
+	Name         string      `json:"name"`
+	ReleaseDate  pgtype.Date `json:"release_date"`
+}
+
+type CreateCatalogSeasonRow struct {
+	ID           string             `json:"id"`
+	TitleID      string             `json:"title_id"`
+	SeasonNumber int32              `json:"season_number"`
+	Name         string             `json:"name"`
+	ReleaseDate  pgtype.Date        `json:"release_date"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+}
+
+func (q *Queries) CreateCatalogSeason(ctx context.Context, arg CreateCatalogSeasonParams) (CreateCatalogSeasonRow, error) {
+	row := q.db.QueryRow(ctx, createCatalogSeason,
+		arg.TitleID,
+		arg.SeasonNumber,
+		arg.Name,
+		arg.ReleaseDate,
+	)
+	var i CreateCatalogSeasonRow
+	err := row.Scan(
+		&i.ID,
+		&i.TitleID,
+		&i.SeasonNumber,
+		&i.Name,
+		&i.ReleaseDate,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const createCatalogTitle = `-- name: CreateCatalogTitle :one
+INSERT INTO titles (
+    type,
+    title,
+    description,
+    release_date,
+    runtime_minutes,
+    maturity_rating,
+    poster_url,
+    backdrop_url
+)
+VALUES (
+    $1::varchar,
+    $2::varchar,
+    $3::text,
+    $4::date,
+    $5::integer,
+    $6::varchar,
+    $7::text,
+    $8::text
+)
+RETURNING
+    id::text AS id,
+    type,
+    title,
+    description,
+    release_date,
+    runtime_minutes,
+    maturity_rating,
+    poster_url,
+    backdrop_url,
+    created_at,
+    updated_at
+`
+
+type CreateCatalogTitleParams struct {
+	ContentType    string      `json:"content_type"`
+	Title          string      `json:"title"`
+	Description    string      `json:"description"`
+	ReleaseDate    pgtype.Date `json:"release_date"`
+	RuntimeMinutes pgtype.Int4 `json:"runtime_minutes"`
+	MaturityRating pgtype.Text `json:"maturity_rating"`
+	PosterUrl      pgtype.Text `json:"poster_url"`
+	BackdropUrl    pgtype.Text `json:"backdrop_url"`
+}
+
+type CreateCatalogTitleRow struct {
+	ID             string             `json:"id"`
+	Type           string             `json:"type"`
+	Title          string             `json:"title"`
+	Description    string             `json:"description"`
+	ReleaseDate    pgtype.Date        `json:"release_date"`
+	RuntimeMinutes pgtype.Int4        `json:"runtime_minutes"`
+	MaturityRating pgtype.Text        `json:"maturity_rating"`
+	PosterUrl      pgtype.Text        `json:"poster_url"`
+	BackdropUrl    pgtype.Text        `json:"backdrop_url"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+func (q *Queries) CreateCatalogTitle(ctx context.Context, arg CreateCatalogTitleParams) (CreateCatalogTitleRow, error) {
+	row := q.db.QueryRow(ctx, createCatalogTitle,
+		arg.ContentType,
+		arg.Title,
+		arg.Description,
+		arg.ReleaseDate,
+		arg.RuntimeMinutes,
+		arg.MaturityRating,
+		arg.PosterUrl,
+		arg.BackdropUrl,
+	)
+	var i CreateCatalogTitleRow
+	err := row.Scan(
+		&i.ID,
+		&i.Type,
+		&i.Title,
+		&i.Description,
+		&i.ReleaseDate,
+		&i.RuntimeMinutes,
+		&i.MaturityRating,
+		&i.PosterUrl,
+		&i.BackdropUrl,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const getCatalogPersonByID = `-- name: GetCatalogPersonByID :one

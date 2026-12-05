@@ -11,3 +11,11 @@ func RegisterRoutes(group *gin.RouterGroup, handler *Handler) {
 	group.GET("/people", handler.ListPeople)
 	group.GET("/people/:personID", handler.GetPerson)
 }
+
+func RegisterAdminRoutes(group *gin.RouterGroup, handler *AdminHandler) {
+	group.POST("/titles", handler.CreateTitle)
+	group.POST("/genres", handler.CreateGenre)
+	group.POST("/people", handler.CreatePerson)
+	group.POST("/titles/:titleID/seasons", handler.CreateSeason)
+	group.POST("/seasons/:seasonID/episodes", handler.CreateEpisode)
+}

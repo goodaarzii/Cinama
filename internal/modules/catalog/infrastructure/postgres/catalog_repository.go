@@ -10,15 +10,18 @@ import (
 	"github.com/goodaarzii/Cinama/internal/modules/catalog/domain"
 	db "github.com/goodaarzii/Cinama/internal/platform/postgres/sqlc"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type CatalogRepository struct {
 	queries *db.Queries
+	pool    *pgxpool.Pool
 }
 
-func NewCatalogRepository(queries *db.Queries) *CatalogRepository {
-	return &CatalogRepository{queries: queries}
+func NewCatalogRepository(pool *pgxpool.Pool, queries *db.Queries) *CatalogRepository {
+	return &CatalogRepository{queries: queries, pool: pool}
 }
 
 func (r *CatalogRepository) ListTitles(
@@ -307,6 +310,224 @@ func (r *CatalogRepository) ListEpisodesBySeasonID(
 	return episodes, nil
 }
 
+func (r *CatalogRepository) CreateTitle(
+	ctx context.Context,
+	input application.CreateTitleInput,
+) (domain.Title, error) {
+	genreIDs := make([]pgtype.UUID, len(input.GenreIDs))
+	for index, id := range input.GenreIDs {
+		parsedID, err := parseUUID(id)
+		if err != nil {
+			return domain.Title{}, domain.ErrInvalidInput
+		}
+		genreIDs[index] = parsedID
+	}
+	personIDs := make([]pgtype.UUID, len(input.Cast))
+	for index, member := range input.Cast {
+		parsedID, err := parseUUID(member.PersonID)
+		if err != nil {
+			return domain.Title{}, domain.ErrInvalidInput
+		}
+		personIDs[index] = parsedID
+	}
+
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return domain.Title{}, fmt.Errorf("begin create catalog title transaction: %w", err)
+	}
+	defer tx.Rollback(ctx)
+	queries := r.queries.WithTx(tx)
+
+	row, err := queries.CreateCatalogTitle(ctx, db.CreateCatalogTitleParams{
+		ContentType:    string(input.Type),
+		Title:          input.Title,
+		Description:    input.Description,
+		ReleaseDate:    pgtype.Date{Time: input.ReleaseDate, Valid: true},
+		RuntimeMinutes: nullableInt32(input.RuntimeMinutes),
+		MaturityRating: nullableText(input.MaturityRating),
+		PosterUrl:      nullableText(input.PosterURL),
+		BackdropUrl:    nullableText(input.BackdropURL),
+	})
+	if err != nil {
+		return domain.Title{}, mapCatalogWriteError(err)
+	}
+	titleID, err := parseUUID(row.ID)
+	if err != nil {
+		return domain.Title{}, fmt.Errorf("parse created catalog title id: %w", err)
+	}
+	for _, genreID := range genreIDs {
+		if err := queries.AddCatalogTitleGenre(ctx, db.AddCatalogTitleGenreParams{
+			TitleID: titleID,
+			GenreID: genreID,
+		}); err != nil {
+			return domain.Title{}, mapCatalogWriteError(err)
+		}
+	}
+	for index, member := range input.Cast {
+		if err := queries.AddCatalogTitleCast(ctx, db.AddCatalogTitleCastParams{
+			TitleID:       titleID,
+			PersonID:      personIDs[index],
+			Role:          member.Role,
+			CharacterName: nullableText(member.CharacterName),
+			BillingOrder:  member.BillingOrder,
+		}); err != nil {
+			return domain.Title{}, mapCatalogWriteError(err)
+		}
+	}
+
+	genres, err := queries.ListGenresByTitleID(ctx, titleID)
+	if err != nil {
+		return domain.Title{}, fmt.Errorf("load created title genres: %w", err)
+	}
+	cast, err := queries.ListTitleCast(ctx, titleID)
+	if err != nil {
+		return domain.Title{}, fmt.Errorf("load created title cast: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return domain.Title{}, fmt.Errorf("commit create catalog title transaction: %w", err)
+	}
+
+	title := toDomainTitle(
+		row.ID,
+		row.Type,
+		row.Title,
+		row.Description,
+		row.ReleaseDate,
+		row.RuntimeMinutes,
+		row.MaturityRating,
+		row.PosterUrl,
+		row.BackdropUrl,
+		row.CreatedAt,
+		row.UpdatedAt,
+	)
+	title.Genres = make([]domain.Genre, 0, len(genres))
+	for _, genre := range genres {
+		title.Genres = append(title.Genres, domain.Genre{ID: genre.ID, Name: genre.Name, Slug: genre.Slug})
+	}
+	title.Cast = make([]domain.CastMember, 0, len(cast))
+	for _, member := range cast {
+		title.Cast = append(title.Cast, domain.CastMember{
+			PersonID:      member.PersonID,
+			Name:          member.Name,
+			Role:          member.Role,
+			CharacterName: nullableString(member.CharacterName),
+			BillingOrder:  member.BillingOrder,
+		})
+	}
+	return title, nil
+}
+
+func (r *CatalogRepository) CreateGenre(
+	ctx context.Context,
+	input application.CreateGenreInput,
+) (domain.Genre, error) {
+	row, err := r.queries.CreateCatalogGenre(ctx, db.CreateCatalogGenreParams{
+		Name: input.Name,
+		Slug: input.Slug,
+	})
+	if err != nil {
+		return domain.Genre{}, mapCatalogWriteError(err)
+	}
+	return domain.Genre{ID: row.ID, Name: row.Name, Slug: row.Slug}, nil
+}
+
+func (r *CatalogRepository) CreatePerson(
+	ctx context.Context,
+	input application.CreatePersonInput,
+) (domain.Person, error) {
+	row, err := r.queries.CreateCatalogPerson(ctx, db.CreateCatalogPersonParams{
+		Name:            input.Name,
+		Biography:       input.Biography,
+		ProfileImageUrl: nullableText(input.ProfileImageURL),
+	})
+	if err != nil {
+		return domain.Person{}, mapCatalogWriteError(err)
+	}
+	return domain.Person{
+		ID:              row.ID,
+		Name:            row.Name,
+		Biography:       row.Biography,
+		ProfileImageURL: nullableString(row.ProfileImageUrl),
+	}, nil
+}
+
+func (r *CatalogRepository) CreateSeason(
+	ctx context.Context,
+	titleID string,
+	input application.CreateSeasonInput,
+) (domain.Season, error) {
+	parsedTitleID, err := parseUUID(titleID)
+	if err != nil {
+		return domain.Season{}, domain.ErrTitleNotFound
+	}
+	row, err := r.queries.CreateCatalogSeason(ctx, db.CreateCatalogSeasonParams{
+		TitleID:      parsedTitleID,
+		SeasonNumber: input.SeasonNumber,
+		Name:         input.Name,
+		ReleaseDate:  nullableDateParam(input.ReleaseDate),
+	})
+	if err != nil {
+		return domain.Season{}, mapCatalogWriteError(err)
+	}
+	return domain.Season{
+		ID:           row.ID,
+		TitleID:      row.TitleID,
+		SeasonNumber: row.SeasonNumber,
+		Name:         row.Name,
+		ReleaseDate:  nullableDate(row.ReleaseDate),
+		CreatedAt:    row.CreatedAt.Time,
+		UpdatedAt:    row.UpdatedAt.Time,
+	}, nil
+}
+
+func (r *CatalogRepository) CreateEpisode(
+	ctx context.Context,
+	seasonID string,
+	input application.CreateEpisodeInput,
+) (domain.Episode, error) {
+	parsedSeasonID, err := parseUUID(seasonID)
+	if err != nil {
+		return domain.Episode{}, domain.ErrSeasonNotFound
+	}
+	row, err := r.queries.CreateCatalogEpisode(ctx, db.CreateCatalogEpisodeParams{
+		SeasonID:       parsedSeasonID,
+		EpisodeNumber:  input.EpisodeNumber,
+		Title:          input.Title,
+		Description:    input.Description,
+		ReleaseDate:    nullableDateParam(input.ReleaseDate),
+		RuntimeMinutes: nullableInt32(input.RuntimeMinutes),
+	})
+	if err != nil {
+		return domain.Episode{}, mapCatalogWriteError(err)
+	}
+	return domain.Episode{
+		ID:             row.ID,
+		SeasonID:       row.SeasonID,
+		EpisodeNumber:  row.EpisodeNumber,
+		Title:          row.Title,
+		Description:    row.Description,
+		ReleaseDate:    nullableDate(row.ReleaseDate),
+		RuntimeMinutes: nullableInt32FromPg(row.RuntimeMinutes),
+		CreatedAt:      row.CreatedAt.Time,
+		UpdatedAt:      row.UpdatedAt.Time,
+	}, nil
+}
+
+func mapCatalogWriteError(err error) error {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) {
+		switch pgErr.Code {
+		case "23505":
+			return domain.ErrConflict
+		case "23503":
+			return domain.ErrReferenceNotFound
+		case "23514", "22001":
+			return domain.ErrInvalidInput
+		}
+	}
+	return fmt.Errorf("write catalog resource: %w", err)
+}
+
 func parseUUID(id string) (pgtype.UUID, error) {
 	var parsedID pgtype.UUID
 	if err := parsedID.Scan(id); err != nil {
@@ -334,6 +555,13 @@ func nullableInt32(value *int32) pgtype.Int4 {
 		return pgtype.Int4{}
 	}
 	return pgtype.Int4{Int32: *value, Valid: true}
+}
+
+func nullableDateParam(value *time.Time) pgtype.Date {
+	if value == nil {
+		return pgtype.Date{}
+	}
+	return pgtype.Date{Time: *value, Valid: true}
 }
 
 func toDomainTitle(

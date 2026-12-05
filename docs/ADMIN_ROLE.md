@@ -25,6 +25,6 @@ Every account has a `role`: `user` or `admin`. New registrations always receive 
 4. Log in again, then call `GET {{baseUrl}}/auth/me` with `Authorization: Bearer {{token}}`. The response should include `"role": "admin"`.
 5. Test the admin-only route with `GET {{baseUrl}}/admin/me` and the same bearer token. An admin receives their user response; a regular user receives `403 Forbidden`.
 
-To remove admin access, run the same update with `role = 'user'`; the next request to `/admin/me` will be denied. Catalog authoring routes will use the same middleware when that feature is added.
+To remove admin access, run the same update with `role = 'user'`; the next request to `/admin/me` and `/admin/catalog/*` will be denied.
 
 Do not expose role selection through registration or a user-edit endpoint. In production, restrict database access and use a controlled operational process for granting admin privileges.

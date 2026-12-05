@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -75,6 +76,19 @@ func (listEpisodesStub) Execute(context.Context, string) ([]domain.Episode, erro
 	return nil, nil
 }
 
+type createTitleStub struct {
+	input application.CreateTitleInput
+	title domain.Title
+	err   error
+	calls int
+}
+
+func (s *createTitleStub) Execute(_ context.Context, input application.CreateTitleInput) (domain.Title, error) {
+	s.calls++
+	s.input = input
+	return s.title, s.err
+}
+
 func newTestHandler(listTitles ListTitlesUseCase, getTitle GetTitleUseCase) *Handler {
 	return NewHandler(
 		listTitles,
@@ -84,6 +98,16 @@ func newTestHandler(listTitles ListTitlesUseCase, getTitle GetTitleUseCase) *Han
 		getPersonStub{},
 		listSeasonsStub{},
 		listEpisodesStub{},
+	)
+}
+
+func newCreateTitleTestHandler(createTitle CreateTitleUseCase) *AdminHandler {
+	return NewAdminHandler(
+		createTitle,
+		nil,
+		nil,
+		nil,
+		nil,
 	)
 }
 
@@ -164,5 +188,50 @@ func TestGetTitleMapsMissingTitleToNotFound(t *testing.T) {
 
 	if response.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want %d", response.Code, http.StatusNotFound)
+	}
+}
+
+func TestCreateTitleReturnsCreatedResource(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	useCase := &createTitleStub{title: domain.Title{
+		ID:          "title-1",
+		Type:        domain.ContentTypeMovie,
+		Title:       "Arrival",
+		ReleaseDate: time.Date(2016, time.November, 11, 0, 0, 0, 0, time.UTC),
+	}}
+	router := gin.New()
+	RegisterAdminRoutes(router.Group("/admin/catalog"), newCreateTitleTestHandler(useCase))
+	request := httptest.NewRequest(http.MethodPost, "/admin/catalog/titles", strings.NewReader(
+		`{"type":"movie","title":"Arrival","release_date":"2016-11-11"}`,
+	))
+	request.Header.Set("Content-Type", "application/json")
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+
+	if response.Code != http.StatusCreated {
+		t.Fatalf("status = %d, want %d; body: %s", response.Code, http.StatusCreated, response.Body.String())
+	}
+	if useCase.calls != 1 || useCase.input.ReleaseDate.Format("2006-01-02") != "2016-11-11" {
+		t.Fatalf("create title input = %+v, calls = %d", useCase.input, useCase.calls)
+	}
+}
+
+func TestCreateTitleRejectsInvalidDateBeforeUseCase(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	useCase := &createTitleStub{}
+	router := gin.New()
+	RegisterAdminRoutes(router.Group("/admin/catalog"), newCreateTitleTestHandler(useCase))
+	request := httptest.NewRequest(http.MethodPost, "/admin/catalog/titles", strings.NewReader(
+		`{"type":"movie","title":"Arrival","release_date":"11-11-2016"}`,
+	))
+	request.Header.Set("Content-Type", "application/json")
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+
+	if response.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want %d", response.Code, http.StatusBadRequest)
+	}
+	if useCase.calls != 0 {
+		t.Fatal("create title use case was called with an invalid date")
 	}
 }

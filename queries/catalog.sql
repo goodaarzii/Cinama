@@ -68,6 +68,106 @@ FROM titles
 WHERE id = sqlc.arg(id)::uuid
 LIMIT 1;
 
+-- name: CreateCatalogTitle :one
+INSERT INTO titles (
+    type,
+    title,
+    description,
+    release_date,
+    runtime_minutes,
+    maturity_rating,
+    poster_url,
+    backdrop_url
+)
+VALUES (
+    sqlc.arg(content_type)::varchar,
+    sqlc.arg(title)::varchar,
+    sqlc.arg(description)::text,
+    sqlc.arg(release_date)::date,
+    sqlc.narg(runtime_minutes)::integer,
+    sqlc.narg(maturity_rating)::varchar,
+    sqlc.narg(poster_url)::text,
+    sqlc.narg(backdrop_url)::text
+)
+RETURNING
+    id::text AS id,
+    type,
+    title,
+    description,
+    release_date,
+    runtime_minutes,
+    maturity_rating,
+    poster_url,
+    backdrop_url,
+    created_at,
+    updated_at;
+
+-- name: AddCatalogTitleGenre :exec
+INSERT INTO title_genres (title_id, genre_id)
+VALUES (sqlc.arg(title_id)::uuid, sqlc.arg(genre_id)::uuid);
+
+-- name: AddCatalogTitleCast :exec
+INSERT INTO title_cast (title_id, person_id, role, character_name, billing_order)
+VALUES (
+    sqlc.arg(title_id)::uuid,
+    sqlc.arg(person_id)::uuid,
+    sqlc.arg(role)::varchar,
+    sqlc.narg(character_name)::varchar,
+    sqlc.arg(billing_order)::integer
+);
+
+-- name: CreateCatalogGenre :one
+INSERT INTO genres (name, slug)
+VALUES (sqlc.arg(name)::varchar, sqlc.arg(slug)::varchar)
+RETURNING id::text AS id, name, slug;
+
+-- name: CreateCatalogPerson :one
+INSERT INTO people (name, biography, profile_image_url)
+VALUES (
+    sqlc.arg(name)::varchar,
+    sqlc.arg(biography)::text,
+    sqlc.narg(profile_image_url)::text
+)
+RETURNING id::text AS id, name, biography, profile_image_url;
+
+-- name: CreateCatalogSeason :one
+INSERT INTO seasons (title_id, season_number, name, release_date)
+VALUES (
+    sqlc.arg(title_id)::uuid,
+    sqlc.arg(season_number)::integer,
+    sqlc.arg(name)::varchar,
+    sqlc.narg(release_date)::date
+)
+RETURNING
+    id::text AS id,
+    title_id::text AS title_id,
+    season_number,
+    name,
+    release_date,
+    created_at,
+    updated_at;
+
+-- name: CreateCatalogEpisode :one
+INSERT INTO episodes (season_id, episode_number, title, description, release_date, runtime_minutes)
+VALUES (
+    sqlc.arg(season_id)::uuid,
+    sqlc.arg(episode_number)::integer,
+    sqlc.arg(title)::varchar,
+    sqlc.arg(description)::text,
+    sqlc.narg(release_date)::date,
+    sqlc.narg(runtime_minutes)::integer
+)
+RETURNING
+    id::text AS id,
+    season_id::text AS season_id,
+    episode_number,
+    title,
+    description,
+    release_date,
+    runtime_minutes,
+    created_at,
+    updated_at;
+
 -- name: ListGenres :many
 SELECT id::text AS id, name, slug
 FROM genres

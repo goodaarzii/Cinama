@@ -91,7 +91,7 @@ func run() error {
 		queries,
 	)
 	profileRepository := profilespostgres.NewProfileRepository(queries)
-	catalogRepository := catalogpostgres.NewCatalogRepository(queries)
+	catalogRepository := catalogpostgres.NewCatalogRepository(pool, queries)
 
 	// -----------------------------------------
 	// 5. Password hashing
@@ -149,6 +149,13 @@ func run() error {
 		catalogapplication.NewListSeasonsUseCase(catalogRepository),
 		catalogapplication.NewListEpisodesUseCase(catalogRepository),
 	)
+	catalogAdminHandler := cataloghttp.NewAdminHandler(
+		catalogapplication.NewCreateTitleUseCase(catalogRepository),
+		catalogapplication.NewCreateGenreUseCase(catalogRepository),
+		catalogapplication.NewCreatePersonUseCase(catalogRepository),
+		catalogapplication.NewCreateSeasonUseCase(catalogRepository, catalogRepository),
+		catalogapplication.NewCreateEpisodeUseCase(catalogRepository, catalogRepository),
+	)
 
 	// -----------------------------------------
 	// 8. HTTP router
@@ -159,6 +166,7 @@ func run() error {
 		identityHandler,
 		profilesHandler,
 		catalogHandler,
+		catalogAdminHandler,
 		jwtManager,
 		userRepository,
 	)

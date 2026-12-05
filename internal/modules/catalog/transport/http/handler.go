@@ -392,10 +392,16 @@ func writeCatalogError(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, domain.ErrInvalidFilter):
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid catalog filter or pagination"})
+	case errors.Is(err, domain.ErrInvalidInput):
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid catalog input"})
+	case errors.Is(err, domain.ErrConflict):
+		c.JSON(http.StatusConflict, gin.H{"error": "catalog resource already exists"})
 	case errors.Is(err, domain.ErrTitleNotFound), errors.Is(err, domain.ErrPersonNotFound), errors.Is(err, domain.ErrSeasonNotFound):
 		c.JSON(http.StatusNotFound, gin.H{"error": "catalog resource not found"})
+	case errors.Is(err, domain.ErrReferenceNotFound):
+		c.JSON(http.StatusNotFound, gin.H{"error": "catalog reference not found"})
 	case errors.Is(err, domain.ErrNotSeries):
-		c.JSON(http.StatusBadRequest, gin.H{"error": "seasons are available for series only"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "seasons and episodes are available for series only"})
 	default:
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "internal server error"})
 	}

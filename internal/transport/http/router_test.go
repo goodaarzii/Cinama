@@ -1,0 +1,58 @@
+package httptransport
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/gin-gonic/gin"
+	"github.com/goodaarzii/Cinama/internal/modules/identity/domain"
+)
+
+type routerTestTokenVerifier struct{}
+
+func (routerTestTokenVerifier) Verify(token string) (string, error) {
+	if token != "regular-user-token" {
+		return "", errors.New("invalid token")
+	}
+	return "regular-user-id", nil
+}
+
+type routerTestRoleReader struct{}
+
+func (routerTestRoleReader) GetRoleByID(_ context.Context, userID string) (domain.Role, error) {
+	if userID != "regular-user-id" {
+		return "", domain.ErrUserNotFound
+	}
+	return domain.RoleUser, nil
+}
+
+func TestAdminCatalogCreationRequiresAdminAuthentication(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	router := NewRouter(nil, nil, nil, nil, nil, routerTestTokenVerifier{}, routerTestRoleReader{})
+
+	tests := []struct {
+		name          string
+		authorization string
+		status        int
+	}{
+		{name: "missing token", status: http.StatusUnauthorized},
+		{name: "regular user", authorization: "Bearer regular-user-token", status: http.StatusForbidden},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			request := httptest.NewRequest(http.MethodPost, "/api/v1/admin/catalog/titles", nil)
+			if test.authorization != "" {
+				request.Header.Set("Authorization", test.authorization)
+			}
+			response := httptest.NewRecorder()
+			router.ServeHTTP(response, request)
+
+			if response.Code != test.status {
+				t.Fatalf("status = %d, want %d; body: %s", response.Code, test.status, response.Body.String())
+			}
+		})
+	}
+}
