@@ -399,3 +399,135 @@ RETURNING
 -- name: ArchiveCatalogEpisode :execrows
 UPDATE episodes SET archived_at = COALESCE(archived_at, NOW()), updated_at = NOW()
 WHERE id = sqlc.arg(id)::uuid;
+
+-- name: CatalogImageOwnerVisible :one
+SELECT CASE sqlc.arg(owner_type)::text
+    WHEN 'title' THEN EXISTS (
+        SELECT 1 FROM titles WHERE id = sqlc.arg(owner_id)::uuid AND archived_at IS NULL
+    )
+    WHEN 'person' THEN EXISTS (
+        SELECT 1 FROM people WHERE id = sqlc.arg(owner_id)::uuid
+    )
+    WHEN 'season' THEN EXISTS (
+        SELECT 1 FROM seasons AS s
+        JOIN titles AS t ON t.id = s.title_id
+        WHERE s.id = sqlc.arg(owner_id)::uuid AND s.archived_at IS NULL AND t.archived_at IS NULL
+    )
+    WHEN 'episode' THEN EXISTS (
+        SELECT 1 FROM episodes AS e
+        JOIN seasons AS s ON s.id = e.season_id
+        JOIN titles AS t ON t.id = s.title_id
+        WHERE e.id = sqlc.arg(owner_id)::uuid AND e.archived_at IS NULL
+          AND s.archived_at IS NULL AND t.archived_at IS NULL
+    )
+    ELSE FALSE
+END AS is_visible;
+
+-- name: ListCatalogImagesByOwner :many
+SELECT
+    id::text AS id,
+    image_type,
+    url,
+    alt_text,
+    attribution,
+    source_url,
+    license,
+    sort_order,
+    is_primary,
+    created_at,
+    updated_at
+FROM catalog_images
+WHERE (
+       (sqlc.arg(owner_type)::text = 'title' AND title_id = sqlc.arg(owner_id)::uuid)
+    OR (sqlc.arg(owner_type)::text = 'person' AND person_id = sqlc.arg(owner_id)::uuid)
+    OR (sqlc.arg(owner_type)::text = 'season' AND season_id = sqlc.arg(owner_id)::uuid)
+    OR (sqlc.arg(owner_type)::text = 'episode' AND episode_id = sqlc.arg(owner_id)::uuid)
+)
+  AND CASE sqlc.arg(owner_type)::text
+      WHEN 'title' THEN EXISTS (
+          SELECT 1 FROM titles WHERE id = sqlc.arg(owner_id)::uuid AND archived_at IS NULL
+      )
+      WHEN 'person' THEN EXISTS (
+          SELECT 1 FROM people WHERE id = sqlc.arg(owner_id)::uuid
+      )
+      WHEN 'season' THEN EXISTS (
+          SELECT 1 FROM seasons AS s
+          JOIN titles AS t ON t.id = s.title_id
+          WHERE s.id = sqlc.arg(owner_id)::uuid AND s.archived_at IS NULL AND t.archived_at IS NULL
+      )
+      WHEN 'episode' THEN EXISTS (
+          SELECT 1 FROM episodes AS e
+          JOIN seasons AS s ON s.id = e.season_id
+          JOIN titles AS t ON t.id = s.title_id
+          WHERE e.id = sqlc.arg(owner_id)::uuid AND e.archived_at IS NULL
+            AND s.archived_at IS NULL AND t.archived_at IS NULL
+      )
+      ELSE FALSE
+  END
+ORDER BY image_type, is_primary DESC, sort_order, created_at, id;
+
+-- name: CreateCatalogImage :one
+INSERT INTO catalog_images (
+    title_id, person_id, season_id, episode_id,
+    image_type, url, alt_text, attribution, source_url, license, sort_order, is_primary
+)
+VALUES (
+    CASE WHEN sqlc.arg(owner_type)::text = 'title' THEN sqlc.arg(owner_id)::uuid END,
+    CASE WHEN sqlc.arg(owner_type)::text = 'person' THEN sqlc.arg(owner_id)::uuid END,
+    CASE WHEN sqlc.arg(owner_type)::text = 'season' THEN sqlc.arg(owner_id)::uuid END,
+    CASE WHEN sqlc.arg(owner_type)::text = 'episode' THEN sqlc.arg(owner_id)::uuid END,
+    sqlc.arg(image_type)::varchar,
+    sqlc.arg(url)::text,
+    sqlc.arg(alt_text)::varchar,
+    sqlc.arg(attribution)::varchar,
+    sqlc.arg(source_url)::text,
+    sqlc.arg(license)::varchar,
+    sqlc.arg(sort_order)::integer,
+    sqlc.arg(is_primary)::boolean
+)
+RETURNING
+    id::text AS id,
+    image_type,
+    url,
+    alt_text,
+    attribution,
+    source_url,
+    license,
+    sort_order,
+    is_primary,
+    created_at,
+    updated_at;
+
+-- name: UpdateCatalogImage :one
+UPDATE catalog_images
+SET url = CASE WHEN sqlc.arg(url_set)::boolean THEN sqlc.arg(url)::text ELSE url END,
+    alt_text = CASE WHEN sqlc.arg(alt_text_set)::boolean THEN sqlc.arg(alt_text)::varchar ELSE alt_text END,
+    attribution = CASE WHEN sqlc.arg(attribution_set)::boolean THEN sqlc.arg(attribution)::varchar ELSE attribution END,
+    source_url = CASE WHEN sqlc.arg(source_url_set)::boolean THEN sqlc.arg(source_url)::text ELSE source_url END,
+    license = CASE WHEN sqlc.arg(license_set)::boolean THEN sqlc.arg(license)::varchar ELSE license END,
+    sort_order = CASE WHEN sqlc.arg(sort_order_set)::boolean THEN sqlc.arg(sort_order)::integer ELSE sort_order END,
+    is_primary = CASE WHEN sqlc.arg(is_primary_set)::boolean THEN sqlc.arg(is_primary)::boolean ELSE is_primary END,
+    updated_at = NOW()
+WHERE id = sqlc.arg(id)::uuid
+RETURNING
+    id::text AS id,
+    CASE
+        WHEN title_id IS NOT NULL THEN 'title'
+        WHEN person_id IS NOT NULL THEN 'person'
+        WHEN season_id IS NOT NULL THEN 'season'
+        ELSE 'episode'
+    END::text AS owner_type,
+    COALESCE(title_id, person_id, season_id, episode_id)::text AS owner_id,
+    image_type,
+    url,
+    alt_text,
+    attribution,
+    source_url,
+    license,
+    sort_order,
+    is_primary,
+    created_at,
+    updated_at;
+
+-- name: DeleteCatalogImage :execrows
+DELETE FROM catalog_images WHERE id = sqlc.arg(id)::uuid;

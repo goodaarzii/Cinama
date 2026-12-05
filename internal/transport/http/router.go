@@ -19,6 +19,8 @@ func NewRouter(
 	profilesHandler *profileshttp.Handler,
 	catalogHandler *cataloghttp.Handler,
 	catalogAdminHandler *cataloghttp.AdminHandler,
+	catalogImageHandler *cataloghttp.ImageHandler,
+	catalogAdminImageHandler *cataloghttp.AdminImageHandler,
 	tokenVerifier TokenVerifier,
 	userRoles identityhttp.UserRoleReader,
 ) *gin.Engine {
@@ -49,12 +51,14 @@ func NewRouter(
 	catalogAdmin.Use(identityhttp.AuthMiddleware(tokenVerifier))
 	catalogAdmin.Use(identityhttp.AdminMiddleware(userRoles))
 	cataloghttp.RegisterAdminRoutes(catalogAdmin, catalogAdminHandler)
+	cataloghttp.RegisterAdminImageRoutes(catalogAdmin, catalogAdminImageHandler)
 
 	profiles := api.Group("/profiles")
 	profileshttp.RegisterRoutes(profiles, profilesHandler, tokenVerifier)
 
 	catalog := api.Group("/catalog")
 	cataloghttp.RegisterRoutes(catalog, catalogHandler)
+	cataloghttp.RegisterImageRoutes(catalog, catalogImageHandler)
 
 	return router
 }

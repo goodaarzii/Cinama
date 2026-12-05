@@ -31,7 +31,7 @@ func (routerTestRoleReader) GetRoleByID(_ context.Context, userID string) (domai
 
 func TestAdminCatalogWritesRequireAdminAuthentication(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	router := NewRouter(nil, nil, nil, nil, nil, routerTestTokenVerifier{}, routerTestRoleReader{})
+	router := NewRouter(nil, nil, nil, nil, nil, nil, nil, routerTestTokenVerifier{}, routerTestRoleReader{})
 
 	tests := []struct {
 		name          string
@@ -46,6 +46,10 @@ func TestAdminCatalogWritesRequireAdminAuthentication(t *testing.T) {
 		{name: "update as regular user", method: http.MethodPatch, path: "/api/v1/admin/catalog/titles/title-id", authorization: "Bearer regular-user-token", status: http.StatusForbidden},
 		{name: "delete without token", method: http.MethodDelete, path: "/api/v1/admin/catalog/genres/genre-id", status: http.StatusUnauthorized},
 		{name: "delete as regular user", method: http.MethodDelete, path: "/api/v1/admin/catalog/genres/genre-id", authorization: "Bearer regular-user-token", status: http.StatusForbidden},
+		{name: "create image without token", method: http.MethodPost, path: "/api/v1/admin/catalog/titles/title-id/images", status: http.StatusUnauthorized},
+		{name: "create image as regular user", method: http.MethodPost, path: "/api/v1/admin/catalog/titles/title-id/images", authorization: "Bearer regular-user-token", status: http.StatusForbidden},
+		{name: "delete image without token", method: http.MethodDelete, path: "/api/v1/admin/catalog/images/image-id", status: http.StatusUnauthorized},
+		{name: "delete image as regular user", method: http.MethodDelete, path: "/api/v1/admin/catalog/images/image-id", authorization: "Bearer regular-user-token", status: http.StatusForbidden},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

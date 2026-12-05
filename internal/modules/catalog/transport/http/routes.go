@@ -12,6 +12,10 @@ func RegisterRoutes(group *gin.RouterGroup, handler *Handler) {
 	group.GET("/people/:personID", handler.GetPerson)
 }
 
+func RegisterImageRoutes(group *gin.RouterGroup, handler *ImageHandler) {
+	group.GET("/:ownerType/:ownerID/images", handler.ListImages)
+}
+
 func RegisterAdminRoutes(group *gin.RouterGroup, handler *AdminHandler) {
 	group.POST("/titles", handler.CreateTitle)
 	group.POST("/genres", handler.CreateGenre)
@@ -28,4 +32,10 @@ func RegisterAdminRoutes(group *gin.RouterGroup, handler *AdminHandler) {
 	group.DELETE("/seasons/:seasonID", handler.DeleteSeason)
 	group.PATCH("/episodes/:episodeID", handler.UpdateEpisode)
 	group.DELETE("/episodes/:episodeID", handler.DeleteEpisode)
+}
+
+func RegisterAdminImageRoutes(group *gin.RouterGroup, handler *AdminImageHandler) {
+	group.POST("/:ownerType/:ownerID/images", handler.CreateImage)
+	group.PATCH("/images/:imageID", handler.UpdateImage)
+	group.DELETE("/images/:imageID", handler.DeleteImage)
 }

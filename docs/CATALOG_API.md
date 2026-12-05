@@ -17,6 +17,7 @@ The API base URL is `http://localhost:8080/api/v1`.
 | `GET` | `/catalog/genres` | List genres and their slugs |
 | `GET` | `/catalog/people` | Search and page people |
 | `GET` | `/catalog/people/{personId}` | Person biography and image URL |
+| `GET` | `/catalog/{ownerType}/{ownerId}/images` | List a Catalog item's images |
 | `POST` | `/admin/catalog/genres` | Create a genre (admin) |
 | `POST` | `/admin/catalog/people` | Create a person (admin) |
 | `POST` | `/admin/catalog/titles` | Create a movie or series, optionally with genre and cast links (admin) |
@@ -32,6 +33,9 @@ The API base URL is `http://localhost:8080/api/v1`.
 | `DELETE` | `/admin/catalog/seasons/{seasonId}` | Archive a season (admin) |
 | `PATCH` | `/admin/catalog/episodes/{episodeId}` | Update episode metadata (admin) |
 | `DELETE` | `/admin/catalog/episodes/{episodeId}` | Archive an episode (admin) |
+| `POST` | `/admin/catalog/{ownerType}/{ownerId}/images` | Add image metadata (admin) |
+| `PATCH` | `/admin/catalog/images/{imageId}` | Update image metadata (admin) |
+| `DELETE` | `/admin/catalog/images/{imageId}` | Delete an image record (admin) |
 
 All admin requests use `Authorization: Bearer {{token}}` and `Content-Type: application/json`. Create genres and people first if the title needs them; use their returned IDs in `genre_ids` and `cast[].person_id`. Dates use `YYYY-MM-DD`; image links must be absolute `http://` or `https://` URLs. Title creation and its genre/cast links are saved in one transaction.
 
@@ -74,6 +78,57 @@ PATCH requests return `200 OK` with the updated resource. Fields omitted from th
 
 DELETE requests for titles, seasons, and episodes return `204 No Content` and archive the resource instead of removing its database row. Archived resources are hidden from public browsing; archiving a title also makes its seasons and episodes unavailable publicly without deleting them. Genre and person deletion is permanent and returns `409 Conflict` while any title still references that record, including archived titles.
 
+## Images
+
+The image table stores image URLs and metadata; it does not upload, copy, resize, or serve image files. Clients should render the returned `url` directly. The image owner is constrained by a foreign key to exactly one title, person, season, or episode. Applying the image migration also copies existing title poster/backdrop and person profile URLs into this table; the original URL fields remain available for compatibility, while new gallery images use these routes.
+
+`ownerType` is one of `titles`, `people`, `seasons`, or `episodes`. Image types allowed for titles are `poster`, `backdrop`, `still`, `logo`, and `other`; people allow `profile` and `other`; seasons allow `poster`, `backdrop`, `still`, and `other`; episodes allow `poster`, `still`, and `other`. Public listing returns an empty `images` array when an item has no gallery images and returns `404` for missing or archived owners. Images are ordered by type, primary status, `sort_order`, and creation time. Each owner may have at most one primary image per type; a conflicting primary change returns `409`.
+
+Image URLs and non-empty `source_url` values must be absolute HTTP or HTTPS URLs. `alt_text`, `attribution`, `source_url`, and `license` are retained as metadata. Record attribution and the license for external images whenever required; clients should display attribution as required by that license.
+
+Create an image for a title (admin token required):
+
+```json
+{
+  "image_type":"poster",
+  "url":"https://images.example/poster.jpg",
+  "alt_text":"Example Film poster",
+  "attribution":"Example creator",
+  "source_url":"https://images.example/source-page",
+  "license":"CC BY 4.0",
+  "sort_order":0,
+  "is_primary":true
+}
+```
+
+For example, the repeatable fixture includes a Big Buck Bunny poster sourced from Wikimedia Commons. Its listing request is:
+
+```bash
+curl --location '{{baseUrl}}/catalog/titles/66666666-6666-4666-8666-666666666666/images'
+```
+
+The image metadata includes the Wikimedia source page, `CC BY 3.0`, and the attribution `(c) copyright Blender Foundation | www.bigbuckbunny.org`. The [Commons file page](https://commons.wikimedia.org/wiki/File:Big_buck_bunny_poster_big.jpg) and [Blender project license](https://peach.blender.org/about) contain the source/license details.
+
+In Postman, set `baseUrl` to `http://localhost:8080/api/v1` and `token` to an admin access token. Import these requests separately using **Import → Raw text**:
+
+```bash
+curl --location '{{baseUrl}}/catalog/titles/66666666-6666-4666-8666-666666666666/images'
+```
+
+```bash
+curl --location --request POST '{{baseUrl}}/admin/catalog/titles/66666666-6666-4666-8666-666666666666/images' --header 'Authorization: Bearer {{token}}' --header 'Content-Type: application/json' --data '{"image_type":"still","url":"https://images.example/still.jpg","alt_text":"A scene from Big Buck Bunny","attribution":"Example creator","source_url":"https://images.example/source-page","license":"CC BY 4.0","sort_order":1,"is_primary":false}'
+```
+
+```bash
+curl --location --request PATCH '{{baseUrl}}/admin/catalog/images/{{imageId}}' --header 'Authorization: Bearer {{token}}' --header 'Content-Type: application/json' --data '{"alt_text":"Updated descriptive text","sort_order":2}'
+```
+
+```bash
+curl --location --request DELETE '{{baseUrl}}/admin/catalog/images/{{imageId}}' --header 'Authorization: Bearer {{token}}'
+```
+
+Image creation returns `201`, updates return `200`, and deletion returns `204`. Updates only change included fields; use an empty string to clear a text metadata field and `null` to clear `source_url`. File uploads and object storage are intentionally not included yet.
+
 Example update bodies (title, person, season/episode, and restore respectively):
 
 ```json
@@ -115,3 +170,4 @@ After running the optional fixture, use these IDs for detail requests:
 - Sample series: `22222222-2222-4222-8222-222222222222`
 - Sample season: `33333333-3333-4333-8333-333333333333`
 - Sample cast member: `cccccccc-cccc-4ccc-8ccc-cccccccccccc`
+- Big Buck Bunny poster demo title: `66666666-6666-4666-8666-666666666666`

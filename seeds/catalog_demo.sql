@@ -44,6 +44,15 @@ VALUES
         '2023-06-01',
         NULL,
         'TV-14'
+    ),
+    (
+        '66666666-6666-4666-8666-666666666666',
+        'movie',
+        'Big Buck Bunny',
+        'The Blender Foundation open movie, included as an openly licensed image demo.',
+        '2008-05-30',
+        10,
+        'G'
     )
 ON CONFLICT (id) DO UPDATE
 SET type = EXCLUDED.type,
@@ -52,6 +61,33 @@ SET type = EXCLUDED.type,
     release_date = EXCLUDED.release_date,
     runtime_minutes = EXCLUDED.runtime_minutes,
     maturity_rating = EXCLUDED.maturity_rating,
+    updated_at = NOW();
+
+INSERT INTO catalog_images (
+    id, title_id, image_type, url, alt_text, attribution, source_url, license, sort_order, is_primary
+)
+VALUES (
+    '77777777-7777-4777-8777-777777777777',
+    '66666666-6666-4666-8666-666666666666',
+    'poster',
+    'https://upload.wikimedia.org/wikipedia/commons/c/c5/Big_buck_bunny_poster_big.jpg',
+    'Big Buck Bunny poster',
+    '(c) copyright Blender Foundation | www.bigbuckbunny.org',
+    'https://commons.wikimedia.org/wiki/File:Big_buck_bunny_poster_big.jpg',
+    'CC BY 3.0',
+    0,
+    TRUE
+)
+ON CONFLICT (id) DO UPDATE
+SET title_id = EXCLUDED.title_id,
+    image_type = EXCLUDED.image_type,
+    url = EXCLUDED.url,
+    alt_text = EXCLUDED.alt_text,
+    attribution = EXCLUDED.attribution,
+    source_url = EXCLUDED.source_url,
+    license = EXCLUDED.license,
+    sort_order = EXCLUDED.sort_order,
+    is_primary = EXCLUDED.is_primary,
     updated_at = NOW();
 
 INSERT INTO title_genres (title_id, genre_id)

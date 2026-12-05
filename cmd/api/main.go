@@ -166,6 +166,14 @@ func run() error {
 		DeleteSeason:  catalogapplication.NewDeleteSeasonUseCase(catalogRepository),
 		DeleteEpisode: catalogapplication.NewDeleteEpisodeUseCase(catalogRepository),
 	})
+	catalogImageHandler := cataloghttp.NewImageHandler(
+		catalogapplication.NewListCatalogImagesUseCase(catalogRepository),
+	)
+	catalogAdminImageHandler := cataloghttp.NewAdminImageHandler(
+		catalogapplication.NewCreateCatalogImageUseCase(catalogRepository),
+		catalogapplication.NewUpdateCatalogImageUseCase(catalogRepository),
+		catalogapplication.NewDeleteCatalogImageUseCase(catalogRepository),
+	)
 
 	// -----------------------------------------
 	// 8. HTTP router
@@ -177,6 +185,8 @@ func run() error {
 		profilesHandler,
 		catalogHandler,
 		catalogAdminHandler,
+		catalogImageHandler,
+		catalogAdminImageHandler,
 		jwtManager,
 		userRepository,
 	)

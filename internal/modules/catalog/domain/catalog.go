@@ -70,3 +70,28 @@ type Episode struct {
 	UpdatedAt      time.Time
 	Archived       bool
 }
+
+type ImageOwnerType string
+
+const (
+	ImageOwnerTitle   ImageOwnerType = "title"
+	ImageOwnerPerson  ImageOwnerType = "person"
+	ImageOwnerSeason  ImageOwnerType = "season"
+	ImageOwnerEpisode ImageOwnerType = "episode"
+)
+
+type CatalogImage struct {
+	ID          string
+	OwnerType   ImageOwnerType
+	OwnerID     string
+	ImageType   string
+	URL         string
+	AltText     string
+	Attribution string
+	SourceURL   string
+	License     string
+	SortOrder   int32
+	IsPrimary   bool
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}

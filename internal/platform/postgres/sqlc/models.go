@@ -8,6 +8,24 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type CatalogImage struct {
+	ID          pgtype.UUID        `json:"id"`
+	TitleID     pgtype.UUID        `json:"title_id"`
+	PersonID    pgtype.UUID        `json:"person_id"`
+	SeasonID    pgtype.UUID        `json:"season_id"`
+	EpisodeID   pgtype.UUID        `json:"episode_id"`
+	ImageType   string             `json:"image_type"`
+	Url         string             `json:"url"`
+	AltText     string             `json:"alt_text"`
+	Attribution string             `json:"attribution"`
+	SourceUrl   string             `json:"source_url"`
+	License     string             `json:"license"`
+	SortOrder   int32              `json:"sort_order"`
+	IsPrimary   bool               `json:"is_primary"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+}
+
 type Episode struct {
 	ID             pgtype.UUID        `json:"id"`
 	SeasonID       pgtype.UUID        `json:"season_id"`

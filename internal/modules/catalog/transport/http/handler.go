@@ -403,7 +403,8 @@ func writeCatalogError(c *gin.Context, err error) {
 	case errors.Is(err, domain.ErrConflict):
 		c.JSON(http.StatusConflict, gin.H{"error": "catalog resource already exists"})
 	case errors.Is(err, domain.ErrTitleNotFound), errors.Is(err, domain.ErrGenreNotFound), errors.Is(err, domain.ErrPersonNotFound),
-		errors.Is(err, domain.ErrSeasonNotFound), errors.Is(err, domain.ErrEpisodeNotFound):
+		errors.Is(err, domain.ErrSeasonNotFound), errors.Is(err, domain.ErrEpisodeNotFound),
+		errors.Is(err, domain.ErrImageOwnerNotFound), errors.Is(err, domain.ErrImageNotFound):
 		c.JSON(http.StatusNotFound, gin.H{"error": "catalog resource not found"})
 	case errors.Is(err, domain.ErrReferenceNotFound):
 		c.JSON(http.StatusNotFound, gin.H{"error": "catalog reference not found"})

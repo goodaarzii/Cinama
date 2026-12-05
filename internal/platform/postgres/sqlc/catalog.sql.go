@@ -95,6 +95,42 @@ func (q *Queries) ArchiveCatalogTitle(ctx context.Context, id pgtype.UUID) (int6
 	return result.RowsAffected(), nil
 }
 
+const catalogImageOwnerVisible = `-- name: CatalogImageOwnerVisible :one
+SELECT CASE $1::text
+    WHEN 'title' THEN EXISTS (
+        SELECT 1 FROM titles WHERE id = $2::uuid AND archived_at IS NULL
+    )
+    WHEN 'person' THEN EXISTS (
+        SELECT 1 FROM people WHERE id = $2::uuid
+    )
+    WHEN 'season' THEN EXISTS (
+        SELECT 1 FROM seasons AS s
+        JOIN titles AS t ON t.id = s.title_id
+        WHERE s.id = $2::uuid AND s.archived_at IS NULL AND t.archived_at IS NULL
+    )
+    WHEN 'episode' THEN EXISTS (
+        SELECT 1 FROM episodes AS e
+        JOIN seasons AS s ON s.id = e.season_id
+        JOIN titles AS t ON t.id = s.title_id
+        WHERE e.id = $2::uuid AND e.archived_at IS NULL
+          AND s.archived_at IS NULL AND t.archived_at IS NULL
+    )
+    ELSE FALSE
+END AS is_visible
+`
+
+type CatalogImageOwnerVisibleParams struct {
+	OwnerType string      `json:"owner_type"`
+	OwnerID   pgtype.UUID `json:"owner_id"`
+}
+
+func (q *Queries) CatalogImageOwnerVisible(ctx context.Context, arg CatalogImageOwnerVisibleParams) (bool, error) {
+	row := q.db.QueryRow(ctx, catalogImageOwnerVisible, arg.OwnerType, arg.OwnerID)
+	var is_visible bool
+	err := row.Scan(&is_visible)
+	return is_visible, err
+}
+
 const countCatalogPeople = `-- name: CountCatalogPeople :one
 SELECT COUNT(*)::bigint
 FROM people
@@ -236,6 +272,96 @@ func (q *Queries) CreateCatalogGenre(ctx context.Context, arg CreateCatalogGenre
 	row := q.db.QueryRow(ctx, createCatalogGenre, arg.Name, arg.Slug)
 	var i CreateCatalogGenreRow
 	err := row.Scan(&i.ID, &i.Name, &i.Slug)
+	return i, err
+}
+
+const createCatalogImage = `-- name: CreateCatalogImage :one
+INSERT INTO catalog_images (
+    title_id, person_id, season_id, episode_id,
+    image_type, url, alt_text, attribution, source_url, license, sort_order, is_primary
+)
+VALUES (
+    CASE WHEN $1::text = 'title' THEN $2::uuid END,
+    CASE WHEN $1::text = 'person' THEN $2::uuid END,
+    CASE WHEN $1::text = 'season' THEN $2::uuid END,
+    CASE WHEN $1::text = 'episode' THEN $2::uuid END,
+    $3::varchar,
+    $4::text,
+    $5::varchar,
+    $6::varchar,
+    $7::text,
+    $8::varchar,
+    $9::integer,
+    $10::boolean
+)
+RETURNING
+    id::text AS id,
+    image_type,
+    url,
+    alt_text,
+    attribution,
+    source_url,
+    license,
+    sort_order,
+    is_primary,
+    created_at,
+    updated_at
+`
+
+type CreateCatalogImageParams struct {
+	OwnerType   string      `json:"owner_type"`
+	OwnerID     pgtype.UUID `json:"owner_id"`
+	ImageType   string      `json:"image_type"`
+	Url         string      `json:"url"`
+	AltText     string      `json:"alt_text"`
+	Attribution string      `json:"attribution"`
+	SourceUrl   string      `json:"source_url"`
+	License     string      `json:"license"`
+	SortOrder   int32       `json:"sort_order"`
+	IsPrimary   bool        `json:"is_primary"`
+}
+
+type CreateCatalogImageRow struct {
+	ID          string             `json:"id"`
+	ImageType   string             `json:"image_type"`
+	Url         string             `json:"url"`
+	AltText     string             `json:"alt_text"`
+	Attribution string             `json:"attribution"`
+	SourceUrl   string             `json:"source_url"`
+	License     string             `json:"license"`
+	SortOrder   int32              `json:"sort_order"`
+	IsPrimary   bool               `json:"is_primary"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+}
+
+func (q *Queries) CreateCatalogImage(ctx context.Context, arg CreateCatalogImageParams) (CreateCatalogImageRow, error) {
+	row := q.db.QueryRow(ctx, createCatalogImage,
+		arg.OwnerType,
+		arg.OwnerID,
+		arg.ImageType,
+		arg.Url,
+		arg.AltText,
+		arg.Attribution,
+		arg.SourceUrl,
+		arg.License,
+		arg.SortOrder,
+		arg.IsPrimary,
+	)
+	var i CreateCatalogImageRow
+	err := row.Scan(
+		&i.ID,
+		&i.ImageType,
+		&i.Url,
+		&i.AltText,
+		&i.Attribution,
+		&i.SourceUrl,
+		&i.License,
+		&i.SortOrder,
+		&i.IsPrimary,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
 	return i, err
 }
 
@@ -431,6 +557,18 @@ func (q *Queries) DeleteCatalogGenre(ctx context.Context, id pgtype.UUID) (int64
 	return result.RowsAffected(), nil
 }
 
+const deleteCatalogImage = `-- name: DeleteCatalogImage :execrows
+DELETE FROM catalog_images WHERE id = $1::uuid
+`
+
+func (q *Queries) DeleteCatalogImage(ctx context.Context, id pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteCatalogImage, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteCatalogPerson = `-- name: DeleteCatalogPerson :execrows
 DELETE FROM people AS p
 WHERE p.id = $1::uuid
@@ -600,6 +738,101 @@ func (q *Queries) GetSeasonByID(ctx context.Context, id pgtype.UUID) (GetSeasonB
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const listCatalogImagesByOwner = `-- name: ListCatalogImagesByOwner :many
+SELECT
+    id::text AS id,
+    image_type,
+    url,
+    alt_text,
+    attribution,
+    source_url,
+    license,
+    sort_order,
+    is_primary,
+    created_at,
+    updated_at
+FROM catalog_images
+WHERE (
+       ($1::text = 'title' AND title_id = $2::uuid)
+    OR ($1::text = 'person' AND person_id = $2::uuid)
+    OR ($1::text = 'season' AND season_id = $2::uuid)
+    OR ($1::text = 'episode' AND episode_id = $2::uuid)
+)
+  AND CASE $1::text
+      WHEN 'title' THEN EXISTS (
+          SELECT 1 FROM titles WHERE id = $2::uuid AND archived_at IS NULL
+      )
+      WHEN 'person' THEN EXISTS (
+          SELECT 1 FROM people WHERE id = $2::uuid
+      )
+      WHEN 'season' THEN EXISTS (
+          SELECT 1 FROM seasons AS s
+          JOIN titles AS t ON t.id = s.title_id
+          WHERE s.id = $2::uuid AND s.archived_at IS NULL AND t.archived_at IS NULL
+      )
+      WHEN 'episode' THEN EXISTS (
+          SELECT 1 FROM episodes AS e
+          JOIN seasons AS s ON s.id = e.season_id
+          JOIN titles AS t ON t.id = s.title_id
+          WHERE e.id = $2::uuid AND e.archived_at IS NULL
+            AND s.archived_at IS NULL AND t.archived_at IS NULL
+      )
+      ELSE FALSE
+  END
+ORDER BY image_type, is_primary DESC, sort_order, created_at, id
+`
+
+type ListCatalogImagesByOwnerParams struct {
+	OwnerType string      `json:"owner_type"`
+	OwnerID   pgtype.UUID `json:"owner_id"`
+}
+
+type ListCatalogImagesByOwnerRow struct {
+	ID          string             `json:"id"`
+	ImageType   string             `json:"image_type"`
+	Url         string             `json:"url"`
+	AltText     string             `json:"alt_text"`
+	Attribution string             `json:"attribution"`
+	SourceUrl   string             `json:"source_url"`
+	License     string             `json:"license"`
+	SortOrder   int32              `json:"sort_order"`
+	IsPrimary   bool               `json:"is_primary"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+}
+
+func (q *Queries) ListCatalogImagesByOwner(ctx context.Context, arg ListCatalogImagesByOwnerParams) ([]ListCatalogImagesByOwnerRow, error) {
+	rows, err := q.db.Query(ctx, listCatalogImagesByOwner, arg.OwnerType, arg.OwnerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCatalogImagesByOwnerRow
+	for rows.Next() {
+		var i ListCatalogImagesByOwnerRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ImageType,
+			&i.Url,
+			&i.AltText,
+			&i.Attribution,
+			&i.SourceUrl,
+			&i.License,
+			&i.SortOrder,
+			&i.IsPrimary,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listCatalogPeople = `-- name: ListCatalogPeople :many
@@ -1109,6 +1342,109 @@ func (q *Queries) UpdateCatalogGenre(ctx context.Context, arg UpdateCatalogGenre
 	)
 	var i UpdateCatalogGenreRow
 	err := row.Scan(&i.ID, &i.Name, &i.Slug)
+	return i, err
+}
+
+const updateCatalogImage = `-- name: UpdateCatalogImage :one
+UPDATE catalog_images
+SET url = CASE WHEN $1::boolean THEN $2::text ELSE url END,
+    alt_text = CASE WHEN $3::boolean THEN $4::varchar ELSE alt_text END,
+    attribution = CASE WHEN $5::boolean THEN $6::varchar ELSE attribution END,
+    source_url = CASE WHEN $7::boolean THEN $8::text ELSE source_url END,
+    license = CASE WHEN $9::boolean THEN $10::varchar ELSE license END,
+    sort_order = CASE WHEN $11::boolean THEN $12::integer ELSE sort_order END,
+    is_primary = CASE WHEN $13::boolean THEN $14::boolean ELSE is_primary END,
+    updated_at = NOW()
+WHERE id = $15::uuid
+RETURNING
+    id::text AS id,
+    CASE
+        WHEN title_id IS NOT NULL THEN 'title'
+        WHEN person_id IS NOT NULL THEN 'person'
+        WHEN season_id IS NOT NULL THEN 'season'
+        ELSE 'episode'
+    END::text AS owner_type,
+    COALESCE(title_id, person_id, season_id, episode_id)::text AS owner_id,
+    image_type,
+    url,
+    alt_text,
+    attribution,
+    source_url,
+    license,
+    sort_order,
+    is_primary,
+    created_at,
+    updated_at
+`
+
+type UpdateCatalogImageParams struct {
+	UrlSet         bool        `json:"url_set"`
+	Url            string      `json:"url"`
+	AltTextSet     bool        `json:"alt_text_set"`
+	AltText        string      `json:"alt_text"`
+	AttributionSet bool        `json:"attribution_set"`
+	Attribution    string      `json:"attribution"`
+	SourceUrlSet   bool        `json:"source_url_set"`
+	SourceUrl      string      `json:"source_url"`
+	LicenseSet     bool        `json:"license_set"`
+	License        string      `json:"license"`
+	SortOrderSet   bool        `json:"sort_order_set"`
+	SortOrder      int32       `json:"sort_order"`
+	IsPrimarySet   bool        `json:"is_primary_set"`
+	IsPrimary      bool        `json:"is_primary"`
+	ID             pgtype.UUID `json:"id"`
+}
+
+type UpdateCatalogImageRow struct {
+	ID          string             `json:"id"`
+	OwnerType   string             `json:"owner_type"`
+	OwnerID     string             `json:"owner_id"`
+	ImageType   string             `json:"image_type"`
+	Url         string             `json:"url"`
+	AltText     string             `json:"alt_text"`
+	Attribution string             `json:"attribution"`
+	SourceUrl   string             `json:"source_url"`
+	License     string             `json:"license"`
+	SortOrder   int32              `json:"sort_order"`
+	IsPrimary   bool               `json:"is_primary"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+}
+
+func (q *Queries) UpdateCatalogImage(ctx context.Context, arg UpdateCatalogImageParams) (UpdateCatalogImageRow, error) {
+	row := q.db.QueryRow(ctx, updateCatalogImage,
+		arg.UrlSet,
+		arg.Url,
+		arg.AltTextSet,
+		arg.AltText,
+		arg.AttributionSet,
+		arg.Attribution,
+		arg.SourceUrlSet,
+		arg.SourceUrl,
+		arg.LicenseSet,
+		arg.License,
+		arg.SortOrderSet,
+		arg.SortOrder,
+		arg.IsPrimarySet,
+		arg.IsPrimary,
+		arg.ID,
+	)
+	var i UpdateCatalogImageRow
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerType,
+		&i.OwnerID,
+		&i.ImageType,
+		&i.Url,
+		&i.AltText,
+		&i.Attribution,
+		&i.SourceUrl,
+		&i.License,
+		&i.SortOrder,
+		&i.IsPrimary,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
 	return i, err
 }
 
