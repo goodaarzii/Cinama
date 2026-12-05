@@ -333,9 +333,10 @@ Subscriptions currently use a seeded 30-day free plan and do not connect to a pa
 ### Phase 7 — Favorites and Watchlist
 - Keep lists scoped to a profile.
 - Add and remove favorites.
-- Add title.
-- Remove title.
+- Add and remove titles from the watchlist.
 - List watchlist.
+
+Favorites and Watchlist are profile-scoped, protected by JWT authentication, and only include active catalog titles. See [Favorites and Watchlist API](docs/LIBRARY_API.md) for routes and Postman examples.
 
 ### Phase 8 — Watch Progress
 - Save playback progress.
@@ -469,13 +470,19 @@ POST /api/v1/subscriptions/subscribe
 
 POST /api/v1/subscriptions/cancel
 
-### Watchlist
+### Favorites and Watchlist
 
-GET /api/v1/watchlist
+GET /api/v1/profiles/:profileId/favorites
 
-POST /api/v1/watchlist
+POST /api/v1/profiles/:profileId/favorites
 
-DELETE /api/v1/watchlist/:titleId
+DELETE /api/v1/profiles/:profileId/favorites/:titleId
+
+GET /api/v1/profiles/:profileId/watchlist
+
+POST /api/v1/profiles/:profileId/watchlist
+
+DELETE /api/v1/profiles/:profileId/watchlist/:titleId
 
 ### Progress
 

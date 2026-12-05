@@ -20,6 +20,9 @@ import (
 	identitypostgres "github.com/goodaarzii/Cinama/internal/modules/identity/infrastructure/postgres"
 	identitysecurity "github.com/goodaarzii/Cinama/internal/modules/identity/infrastructure/security"
 	identityhttp "github.com/goodaarzii/Cinama/internal/modules/identity/transport/http"
+	libraryapplication "github.com/goodaarzii/Cinama/internal/modules/library/application"
+	librarypostgres "github.com/goodaarzii/Cinama/internal/modules/library/infrastructure/postgres"
+	libraryhttp "github.com/goodaarzii/Cinama/internal/modules/library/transport/http"
 	profilesapplication "github.com/goodaarzii/Cinama/internal/modules/profiles/application"
 	profilespostgres "github.com/goodaarzii/Cinama/internal/modules/profiles/infrastructure/postgres"
 	profileshttp "github.com/goodaarzii/Cinama/internal/modules/profiles/transport/http"
@@ -94,6 +97,7 @@ func run() error {
 		queries,
 	)
 	profileRepository := profilespostgres.NewProfileRepository(queries)
+	collectionRepository := librarypostgres.NewCollectionRepository(queries)
 	subscriptionRepository := subscriptionpostgres.NewSubscriptionRepository(pool, queries)
 	catalogRepository := catalogpostgres.NewCatalogRepository(pool, queries)
 
@@ -144,6 +148,11 @@ func run() error {
 		profilesapplication.NewUpdateProfileUseCase(profileRepository),
 		profilesapplication.NewDeleteProfileUseCase(profileRepository),
 	)
+	libraryHandler := libraryhttp.NewHandler(
+		libraryapplication.NewListCollectionUseCase(collectionRepository),
+		libraryapplication.NewAddToCollectionUseCase(collectionRepository),
+		libraryapplication.NewRemoveFromCollectionUseCase(collectionRepository),
+	)
 	subscriptionHandler := subscriptionhttp.NewHandler(
 		subscriptionapplication.NewListPlansUseCase(subscriptionRepository),
 		subscriptionapplication.NewGetMySubscriptionUseCase(subscriptionRepository),
@@ -193,6 +202,7 @@ func run() error {
 		pool,
 		identityHandler,
 		profilesHandler,
+		libraryHandler,
 		subscriptionHandler,
 		catalogHandler,
 		catalogAdminHandler,

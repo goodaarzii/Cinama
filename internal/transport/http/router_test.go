@@ -31,7 +31,7 @@ func (routerTestRoleReader) GetRoleByID(_ context.Context, userID string) (domai
 
 func TestAdminCatalogWritesRequireAdminAuthentication(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	router := NewRouter(nil, nil, nil, nil, nil, nil, nil, nil, routerTestTokenVerifier{}, routerTestRoleReader{})
+	router := NewRouter(nil, nil, nil, nil, nil, nil, nil, nil, nil, routerTestTokenVerifier{}, routerTestRoleReader{})
 
 	tests := []struct {
 		name          string
@@ -53,6 +53,12 @@ func TestAdminCatalogWritesRequireAdminAuthentication(t *testing.T) {
 		{name: "get subscription without token", method: http.MethodGet, path: "/api/v1/subscriptions/me", status: http.StatusUnauthorized},
 		{name: "subscribe without token", method: http.MethodPost, path: "/api/v1/subscriptions/subscribe", status: http.StatusUnauthorized},
 		{name: "cancel subscription without token", method: http.MethodPost, path: "/api/v1/subscriptions/cancel", status: http.StatusUnauthorized},
+		{name: "list favorites without token", method: http.MethodGet, path: "/api/v1/profiles/profile-id/favorites", status: http.StatusUnauthorized},
+		{name: "add favorite without token", method: http.MethodPost, path: "/api/v1/profiles/profile-id/favorites", status: http.StatusUnauthorized},
+		{name: "remove favorite without token", method: http.MethodDelete, path: "/api/v1/profiles/profile-id/favorites/title-id", status: http.StatusUnauthorized},
+		{name: "list watchlist without token", method: http.MethodGet, path: "/api/v1/profiles/profile-id/watchlist", status: http.StatusUnauthorized},
+		{name: "add watchlist item without token", method: http.MethodPost, path: "/api/v1/profiles/profile-id/watchlist", status: http.StatusUnauthorized},
+		{name: "remove watchlist item without token", method: http.MethodDelete, path: "/api/v1/profiles/profile-id/watchlist/title-id", status: http.StatusUnauthorized},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

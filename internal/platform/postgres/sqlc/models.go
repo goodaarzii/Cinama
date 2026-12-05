@@ -63,6 +63,18 @@ type Profile struct {
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
 }
 
+type ProfileFavorite struct {
+	ProfileID pgtype.UUID        `json:"profile_id"`
+	TitleID   pgtype.UUID        `json:"title_id"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
+type ProfileWatchlist struct {
+	ProfileID pgtype.UUID        `json:"profile_id"`
+	TitleID   pgtype.UUID        `json:"title_id"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
 type Season struct {
 	ID           pgtype.UUID        `json:"id"`
 	TitleID      pgtype.UUID        `json:"title_id"`

@@ -6,6 +6,7 @@ import (
 	cataloghttp "github.com/goodaarzii/Cinama/internal/modules/catalog/transport/http"
 	healthhttp "github.com/goodaarzii/Cinama/internal/modules/health/transport/http"
 	identityhttp "github.com/goodaarzii/Cinama/internal/modules/identity/transport/http"
+	libraryhttp "github.com/goodaarzii/Cinama/internal/modules/library/transport/http"
 	profileshttp "github.com/goodaarzii/Cinama/internal/modules/profiles/transport/http"
 	subscriptionhttp "github.com/goodaarzii/Cinama/internal/modules/subscription/transport/http"
 )
@@ -18,6 +19,7 @@ func NewRouter(
 	dbPinger healthhttp.DBPinger,
 	identityHandler *identityhttp.Handler,
 	profilesHandler *profileshttp.Handler,
+	libraryHandler *libraryhttp.Handler,
 	subscriptionHandler *subscriptionhttp.Handler,
 	catalogHandler *cataloghttp.Handler,
 	catalogAdminHandler *cataloghttp.AdminHandler,
@@ -57,6 +59,7 @@ func NewRouter(
 
 	profiles := api.Group("/profiles")
 	profileshttp.RegisterRoutes(profiles, profilesHandler, tokenVerifier)
+	libraryhttp.RegisterRoutes(profiles, libraryHandler, tokenVerifier)
 
 	subscriptions := api.Group("/subscriptions")
 	subscriptionhttp.RegisterRoutes(subscriptions, subscriptionHandler, tokenVerifier)
