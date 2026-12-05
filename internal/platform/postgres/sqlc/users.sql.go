@@ -24,6 +24,7 @@ VALUES (
     RETURNING
     id::text AS id,
     email,
+    role,
     created_at,
     updated_at
 `
@@ -36,6 +37,7 @@ type CreateUserParams struct {
 type CreateUserRow struct {
 	ID        string             `json:"id"`
 	Email     string             `json:"email"`
+	Role      string             `json:"role"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
 }
@@ -46,6 +48,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (CreateU
 	err := row.Scan(
 		&i.ID,
 		&i.Email,
+		&i.Role,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -57,6 +60,7 @@ const getUserByEmail = `-- name: GetUserByEmail :one
 SELECT
     id::text AS id,
     email,
+    role,
     password_hash,
     created_at,
     updated_at
@@ -68,6 +72,7 @@ WHERE LOWER(email) = LOWER($1)
 type GetUserByEmailRow struct {
 	ID           string             `json:"id"`
 	Email        string             `json:"email"`
+	Role         string             `json:"role"`
 	PasswordHash string             `json:"password_hash"`
 	CreatedAt    pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
@@ -79,6 +84,7 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (GetUserByEm
 	err := row.Scan(
 		&i.ID,
 		&i.Email,
+		&i.Role,
 		&i.PasswordHash,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -90,6 +96,7 @@ const getUserByID = `-- name: GetUserByID :one
 SELECT
     id::text AS id,
     email,
+    role,
     password_hash,
     created_at,
     updated_at
@@ -101,6 +108,7 @@ LIMIT 1
 type GetUserByIDRow struct {
 	ID           string             `json:"id"`
 	Email        string             `json:"email"`
+	Role         string             `json:"role"`
 	PasswordHash string             `json:"password_hash"`
 	CreatedAt    pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
@@ -112,11 +120,26 @@ func (q *Queries) GetUserByID(ctx context.Context, id pgtype.UUID) (GetUserByIDR
 	err := row.Scan(
 		&i.ID,
 		&i.Email,
+		&i.Role,
 		&i.PasswordHash,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const getUserRoleByID = `-- name: GetUserRoleByID :one
+SELECT role
+FROM users
+WHERE id = $1::uuid
+LIMIT 1
+`
+
+func (q *Queries) GetUserRoleByID(ctx context.Context, id pgtype.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, getUserRoleByID, id)
+	var role string
+	err := row.Scan(&role)
+	return role, err
 }
 
 const updateUserEmail = `-- name: UpdateUserEmail :one
@@ -127,6 +150,7 @@ WHERE id = $2::uuid
 RETURNING
     id::text AS id,
     email,
+    role,
     password_hash,
     created_at,
     updated_at
@@ -140,6 +164,7 @@ type UpdateUserEmailParams struct {
 type UpdateUserEmailRow struct {
 	ID           string             `json:"id"`
 	Email        string             `json:"email"`
+	Role         string             `json:"role"`
 	PasswordHash string             `json:"password_hash"`
 	CreatedAt    pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
@@ -151,6 +176,7 @@ func (q *Queries) UpdateUserEmail(ctx context.Context, arg UpdateUserEmailParams
 	err := row.Scan(
 		&i.ID,
 		&i.Email,
+		&i.Role,
 		&i.PasswordHash,
 		&i.CreatedAt,
 		&i.UpdatedAt,

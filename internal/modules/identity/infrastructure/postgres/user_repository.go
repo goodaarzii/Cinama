@@ -54,6 +54,7 @@ func (r *UserRepository) Create(
 	return domain.User{
 		ID:        row.ID,
 		Email:     row.Email,
+		Role:      domain.Role(row.Role),
 		CreatedAt: row.CreatedAt.Time,
 		UpdatedAt: row.UpdatedAt.Time,
 	}, nil
@@ -77,6 +78,7 @@ func (r *UserRepository) GetByEmail(
 	return domain.User{
 		ID:           row.ID,
 		Email:        row.Email,
+		Role:         domain.Role(row.Role),
 		PasswordHash: row.PasswordHash,
 		CreatedAt:    row.CreatedAt.Time,
 		UpdatedAt:    row.UpdatedAt.Time,
@@ -104,10 +106,31 @@ func (r *UserRepository) GetByID(
 	return toDomainUser(
 		row.ID,
 		row.Email,
+		domain.Role(row.Role),
 		row.PasswordHash,
 		row.CreatedAt.Time,
 		row.UpdatedAt.Time,
 	), nil
+}
+
+func (r *UserRepository) GetRoleByID(
+	ctx context.Context,
+	id string,
+) (domain.Role, error) {
+	userID, err := parseUserID(id)
+	if err != nil {
+		return "", err
+	}
+
+	role, err := r.queries.GetUserRoleByID(ctx, userID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return "", domain.ErrUserNotFound
+		}
+		return "", fmt.Errorf("get user role by id: %w", err)
+	}
+
+	return domain.Role(role), nil
 }
 
 func (r *UserRepository) UpdateEmail(
@@ -139,6 +162,7 @@ func (r *UserRepository) UpdateEmail(
 	return toDomainUser(
 		row.ID,
 		row.Email,
+		domain.Role(row.Role),
 		row.PasswordHash,
 		row.CreatedAt.Time,
 		row.UpdatedAt.Time,
@@ -180,6 +204,7 @@ func parseUserID(id string) (pgtype.UUID, error) {
 func toDomainUser(
 	id string,
 	email string,
+	role domain.Role,
 	passwordHash string,
 	createdAt time.Time,
 	updatedAt time.Time,
@@ -187,6 +212,7 @@ func toDomainUser(
 	return domain.User{
 		ID:           id,
 		Email:        email,
+		Role:         role,
 		PasswordHash: passwordHash,
 		CreatedAt:    createdAt,
 		UpdatedAt:    updatedAt,

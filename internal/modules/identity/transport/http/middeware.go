@@ -1,16 +1,23 @@
 package http
 
 import (
+	"context"
+	"errors"
 	"net/http"
 	"strings"
 
 	"github.com/gin-gonic/gin"
+	"github.com/goodaarzii/Cinama/internal/modules/identity/domain"
 )
 
 const AuthenticatedUserIDKey = "authenticated_user_id"
 
 type TokenVerifier interface {
 	Verify(token string) (string, error)
+}
+
+type UserRoleReader interface {
+	GetRoleByID(ctx context.Context, userID string) (domain.Role, error)
 }
 
 func AuthMiddleware(tokenVerifier TokenVerifier) gin.HandlerFunc {
@@ -42,6 +49,41 @@ func AuthMiddleware(tokenVerifier TokenVerifier) gin.HandlerFunc {
 		}
 
 		c.Set(AuthenticatedUserIDKey, userID)
+
+		c.Next()
+	}
+}
+
+func AdminMiddleware(roles UserRoleReader) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		userID, exists := GetAuthenticatedUserID(c)
+		if !exists {
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{
+				"error": "unauthorized",
+			})
+			return
+		}
+
+		role, err := roles.GetRoleByID(c.Request.Context(), userID)
+		if err != nil {
+			if errors.Is(err, domain.ErrUserNotFound) {
+				c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{
+					"error": "invalid or expired token",
+				})
+				return
+			}
+			c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{
+				"error": "internal server error",
+			})
+			return
+		}
+
+		if role != domain.RoleAdmin {
+			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
+				"error": "admin access required",
+			})
+			return
+		}
 
 		c.Next()
 	}

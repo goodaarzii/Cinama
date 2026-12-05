@@ -31,6 +31,10 @@ func (r *accountTestRepository) GetByID(context.Context, string) (domain.User, e
 	return r.user, nil
 }
 
+func (r *accountTestRepository) GetRoleByID(context.Context, string) (domain.Role, error) {
+	return r.user.Role, nil
+}
+
 func (r *accountTestRepository) UpdateEmail(
 	_ context.Context,
 	_ string,

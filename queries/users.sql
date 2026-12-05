@@ -4,6 +4,7 @@
 SELECT
     id::text AS id,
     email,
+    role,
     password_hash,
     created_at,
     updated_at
@@ -15,6 +16,7 @@ WHERE LOWER(email) = LOWER(sqlc.arg(email))
 SELECT
     id::text AS id,
     email,
+    role,
     password_hash,
     created_at,
     updated_at
@@ -36,6 +38,7 @@ VALUES (
     RETURNING
     id::text AS id,
     email,
+    role,
     created_at,
     updated_at;
 
@@ -47,9 +50,16 @@ WHERE id = sqlc.arg(id)::uuid
 RETURNING
     id::text AS id,
     email,
+    role,
     password_hash,
     created_at,
     updated_at;
+
+-- name: GetUserRoleByID :one
+SELECT role
+FROM users
+WHERE id = sqlc.arg(id)::uuid
+LIMIT 1;
 
 -- name: UpdateUserPassword :execrows
 UPDATE users

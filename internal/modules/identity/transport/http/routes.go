@@ -19,3 +19,16 @@ func RegisterRoutes(
 	protected.PATCH("/me", handler.UpdateEmail)
 	protected.PATCH("/me/passwords", handler.ChangePassword)
 }
+
+func RegisterAdminRoutes(
+	group *gin.RouterGroup,
+	handler *Handler,
+	tokenVerifier TokenVerifier,
+	userRoles UserRoleReader,
+) {
+	protected := group.Group("")
+	protected.Use(AuthMiddleware(tokenVerifier))
+	protected.Use(AdminMiddleware(userRoles))
+
+	protected.GET("/me", handler.Me)
+}

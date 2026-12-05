@@ -160,6 +160,7 @@ func run() error {
 		profilesHandler,
 		catalogHandler,
 		jwtManager,
+		userRepository,
 	)
 
 	// -----------------------------------------

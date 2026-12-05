@@ -19,6 +19,7 @@ func NewRouter(
 	profilesHandler *profileshttp.Handler,
 	catalogHandler *cataloghttp.Handler,
 	tokenVerifier TokenVerifier,
+	userRoles identityhttp.UserRoleReader,
 ) *gin.Engine {
 	router := gin.New()
 
@@ -39,6 +40,9 @@ func NewRouter(
 
 	auth := api.Group("/auth")
 	identityhttp.RegisterRoutes(auth, identityHandler, tokenVerifier)
+
+	admin := api.Group("/admin")
+	identityhttp.RegisterAdminRoutes(admin, identityHandler, tokenVerifier, userRoles)
 
 	profiles := api.Group("/profiles")
 	profileshttp.RegisterRoutes(profiles, profilesHandler, tokenVerifier)
