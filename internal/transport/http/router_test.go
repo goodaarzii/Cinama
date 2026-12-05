@@ -31,7 +31,7 @@ func (routerTestRoleReader) GetRoleByID(_ context.Context, userID string) (domai
 
 func TestAdminCatalogWritesRequireAdminAuthentication(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	router := NewRouter(nil, nil, nil, nil, nil, nil, nil, routerTestTokenVerifier{}, routerTestRoleReader{})
+	router := NewRouter(nil, nil, nil, nil, nil, nil, nil, nil, routerTestTokenVerifier{}, routerTestRoleReader{})
 
 	tests := []struct {
 		name          string
@@ -50,6 +50,9 @@ func TestAdminCatalogWritesRequireAdminAuthentication(t *testing.T) {
 		{name: "create image as regular user", method: http.MethodPost, path: "/api/v1/admin/catalog/titles/title-id/images", authorization: "Bearer regular-user-token", status: http.StatusForbidden},
 		{name: "delete image without token", method: http.MethodDelete, path: "/api/v1/admin/catalog/images/image-id", status: http.StatusUnauthorized},
 		{name: "delete image as regular user", method: http.MethodDelete, path: "/api/v1/admin/catalog/images/image-id", authorization: "Bearer regular-user-token", status: http.StatusForbidden},
+		{name: "get subscription without token", method: http.MethodGet, path: "/api/v1/subscriptions/me", status: http.StatusUnauthorized},
+		{name: "subscribe without token", method: http.MethodPost, path: "/api/v1/subscriptions/subscribe", status: http.StatusUnauthorized},
+		{name: "cancel subscription without token", method: http.MethodPost, path: "/api/v1/subscriptions/cancel", status: http.StatusUnauthorized},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

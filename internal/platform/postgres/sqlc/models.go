@@ -74,6 +74,19 @@ type Season struct {
 	ArchivedAt   pgtype.Timestamptz `json:"archived_at"`
 }
 
+type SubscriptionPlan struct {
+	ID           pgtype.UUID        `json:"id"`
+	Code         string             `json:"code"`
+	Name         string             `json:"name"`
+	Description  string             `json:"description"`
+	DurationDays int32              `json:"duration_days"`
+	IsFree       bool               `json:"is_free"`
+	CanPlay      bool               `json:"can_play"`
+	IsActive     bool               `json:"is_active"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+}
+
 type Title struct {
 	ID             pgtype.UUID        `json:"id"`
 	Type           string             `json:"type"`
@@ -109,4 +122,16 @@ type User struct {
 	CreatedAt    pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
 	Role         string             `json:"role"`
+}
+
+type UserSubscription struct {
+	ID          pgtype.UUID        `json:"id"`
+	UserID      pgtype.UUID        `json:"user_id"`
+	PlanID      pgtype.UUID        `json:"plan_id"`
+	Status      string             `json:"status"`
+	StartsAt    pgtype.Timestamptz `json:"starts_at"`
+	EndsAt      pgtype.Timestamptz `json:"ends_at"`
+	CancelledAt pgtype.Timestamptz `json:"cancelled_at"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
 }

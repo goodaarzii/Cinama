@@ -23,6 +23,9 @@ import (
 	profilesapplication "github.com/goodaarzii/Cinama/internal/modules/profiles/application"
 	profilespostgres "github.com/goodaarzii/Cinama/internal/modules/profiles/infrastructure/postgres"
 	profileshttp "github.com/goodaarzii/Cinama/internal/modules/profiles/transport/http"
+	subscriptionapplication "github.com/goodaarzii/Cinama/internal/modules/subscription/application"
+	subscriptionpostgres "github.com/goodaarzii/Cinama/internal/modules/subscription/infrastructure/postgres"
+	subscriptionhttp "github.com/goodaarzii/Cinama/internal/modules/subscription/transport/http"
 
 	"github.com/goodaarzii/Cinama/internal/platform/config"
 	postgresplatform "github.com/goodaarzii/Cinama/internal/platform/postgres"
@@ -91,6 +94,7 @@ func run() error {
 		queries,
 	)
 	profileRepository := profilespostgres.NewProfileRepository(queries)
+	subscriptionRepository := subscriptionpostgres.NewSubscriptionRepository(pool, queries)
 	catalogRepository := catalogpostgres.NewCatalogRepository(pool, queries)
 
 	// -----------------------------------------
@@ -140,6 +144,12 @@ func run() error {
 		profilesapplication.NewUpdateProfileUseCase(profileRepository),
 		profilesapplication.NewDeleteProfileUseCase(profileRepository),
 	)
+	subscriptionHandler := subscriptionhttp.NewHandler(
+		subscriptionapplication.NewListPlansUseCase(subscriptionRepository),
+		subscriptionapplication.NewGetMySubscriptionUseCase(subscriptionRepository),
+		subscriptionapplication.NewSubscribeUseCase(subscriptionRepository),
+		subscriptionapplication.NewCancelSubscriptionUseCase(subscriptionRepository),
+	)
 	catalogHandler := cataloghttp.NewHandler(
 		catalogapplication.NewListTitlesUseCase(catalogRepository),
 		catalogapplication.NewGetTitleUseCase(catalogRepository),
@@ -183,6 +193,7 @@ func run() error {
 		pool,
 		identityHandler,
 		profilesHandler,
+		subscriptionHandler,
 		catalogHandler,
 		catalogAdminHandler,
 		catalogImageHandler,

@@ -7,6 +7,7 @@ import (
 	healthhttp "github.com/goodaarzii/Cinama/internal/modules/health/transport/http"
 	identityhttp "github.com/goodaarzii/Cinama/internal/modules/identity/transport/http"
 	profileshttp "github.com/goodaarzii/Cinama/internal/modules/profiles/transport/http"
+	subscriptionhttp "github.com/goodaarzii/Cinama/internal/modules/subscription/transport/http"
 )
 
 type TokenVerifier interface {
@@ -17,6 +18,7 @@ func NewRouter(
 	dbPinger healthhttp.DBPinger,
 	identityHandler *identityhttp.Handler,
 	profilesHandler *profileshttp.Handler,
+	subscriptionHandler *subscriptionhttp.Handler,
 	catalogHandler *cataloghttp.Handler,
 	catalogAdminHandler *cataloghttp.AdminHandler,
 	catalogImageHandler *cataloghttp.ImageHandler,
@@ -55,6 +57,9 @@ func NewRouter(
 
 	profiles := api.Group("/profiles")
 	profileshttp.RegisterRoutes(profiles, profilesHandler, tokenVerifier)
+
+	subscriptions := api.Group("/subscriptions")
+	subscriptionhttp.RegisterRoutes(subscriptions, subscriptionHandler, tokenVerifier)
 
 	catalog := api.Group("/catalog")
 	cataloghttp.RegisterRoutes(catalog, catalogHandler)
