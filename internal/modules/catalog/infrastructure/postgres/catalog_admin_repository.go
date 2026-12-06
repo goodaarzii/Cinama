@@ -49,10 +49,6 @@ func (r *CatalogRepository) UpdateTitle(
 		RuntimeMinutes:    nullableInt32(input.RuntimeMinutes.Value),
 		MaturityRatingSet: input.MaturityRating.Set,
 		MaturityRating:    nullableText(input.MaturityRating.Value),
-		PosterUrlSet:      input.PosterURL.Set,
-		PosterUrl:         nullableText(input.PosterURL.Value),
-		BackdropUrlSet:    input.BackdropURL.Set,
-		BackdropUrl:       nullableText(input.BackdropURL.Value),
 		VideoUrlSet:       input.VideoURL.Set,
 		VideoUrl:          nullableText(input.VideoURL.Value),
 		ArchivedSet:       input.Archived.Set,
@@ -113,8 +109,8 @@ func (r *CatalogRepository) UpdateTitle(
 		row.ReleaseDate,
 		row.RuntimeMinutes,
 		row.MaturityRating,
-		row.PosterUrl,
-		row.BackdropUrl,
+		textFromString(row.PosterUrl),
+		textFromString(row.BackdropUrl),
 		row.VideoUrl,
 		row.CreatedAt,
 		row.UpdatedAt,
@@ -172,13 +168,11 @@ func (r *CatalogRepository) UpdatePerson(
 		return domain.Person{}, domain.ErrPersonNotFound
 	}
 	row, err := r.queries.UpdateCatalogPerson(ctx, db.UpdateCatalogPersonParams{
-		NameSet:            input.Name.Set,
-		Name:               patchStringValue(input.Name),
-		BiographySet:       input.Biography.Set,
-		Biography:          patchStringValue(input.Biography),
-		ProfileImageUrlSet: input.ProfileImageURL.Set,
-		ProfileImageUrl:    nullableText(input.ProfileImageURL.Value),
-		ID:                 parsedID,
+		NameSet:      input.Name.Set,
+		Name:         patchStringValue(input.Name),
+		BiographySet: input.Biography.Set,
+		Biography:    patchStringValue(input.Biography),
+		ID:           parsedID,
 	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -190,7 +184,7 @@ func (r *CatalogRepository) UpdatePerson(
 		ID:              row.ID,
 		Name:            row.Name,
 		Biography:       row.Biography,
-		ProfileImageURL: nullableString(row.ProfileImageUrl),
+		ProfileImageURL: optionalString(row.ProfileImageUrl),
 	}, nil
 }
 

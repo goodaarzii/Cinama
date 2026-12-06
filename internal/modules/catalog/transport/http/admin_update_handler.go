@@ -39,8 +39,6 @@ type UpdateTitleRequest struct {
 	ReleaseDate    patchField[string]              `json:"release_date"`
 	RuntimeMinutes patchField[int32]               `json:"runtime_minutes"`
 	MaturityRating patchField[string]              `json:"maturity_rating"`
-	PosterURL      patchField[string]              `json:"poster_url"`
-	BackdropURL    patchField[string]              `json:"backdrop_url"`
 	VideoURL       patchField[string]              `json:"video_url"`
 	GenreIDs       patchField[[]string]            `json:"genre_ids"`
 	Cast           patchField[[]CreateCastRequest] `json:"cast"`
@@ -53,9 +51,8 @@ type UpdateGenreRequest struct {
 }
 
 type UpdatePersonRequest struct {
-	Name            patchField[string] `json:"name"`
-	Biography       patchField[string] `json:"biography"`
-	ProfileImageURL patchField[string] `json:"profile_image_url"`
+	Name      patchField[string] `json:"name"`
+	Biography patchField[string] `json:"biography"`
 }
 
 type UpdateSeasonRequest struct {
@@ -106,8 +103,6 @@ func (h *AdminHandler) UpdateTitle(c *gin.Context) {
 		ReleaseDate:    releaseDate,
 		RuntimeMinutes: request.RuntimeMinutes.applicationField(),
 		MaturityRating: request.MaturityRating.applicationField(),
-		PosterURL:      request.PosterURL.applicationField(),
-		BackdropURL:    request.BackdropURL.applicationField(),
 		VideoURL:       request.VideoURL.applicationField(),
 		GenreIDs:       request.GenreIDs.applicationField(),
 		Cast:           cast,
@@ -144,9 +139,8 @@ func (h *AdminHandler) UpdatePerson(c *gin.Context) {
 		return
 	}
 	person, err := h.updatePerson.Execute(c.Request.Context(), c.Param("personID"), application.UpdatePersonInput{
-		Name:            request.Name.applicationField(),
-		Biography:       request.Biography.applicationField(),
-		ProfileImageURL: request.ProfileImageURL.applicationField(),
+		Name:      request.Name.applicationField(),
+		Biography: request.Biography.applicationField(),
 	})
 	if err != nil {
 		writeCatalogError(c, err)

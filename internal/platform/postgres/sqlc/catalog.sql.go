@@ -372,37 +372,26 @@ func (q *Queries) CreateCatalogImage(ctx context.Context, arg CreateCatalogImage
 }
 
 const createCatalogPerson = `-- name: CreateCatalogPerson :one
-INSERT INTO people (name, biography, profile_image_url)
-VALUES (
-    $1::varchar,
-    $2::text,
-    $3::text
-)
-RETURNING id::text AS id, name, biography, profile_image_url
+INSERT INTO people (name, biography)
+VALUES ($1::varchar, $2::text)
+RETURNING id::text AS id, name, biography
 `
 
 type CreateCatalogPersonParams struct {
-	Name            string      `json:"name"`
-	Biography       string      `json:"biography"`
-	ProfileImageUrl pgtype.Text `json:"profile_image_url"`
+	Name      string `json:"name"`
+	Biography string `json:"biography"`
 }
 
 type CreateCatalogPersonRow struct {
-	ID              string      `json:"id"`
-	Name            string      `json:"name"`
-	Biography       string      `json:"biography"`
-	ProfileImageUrl pgtype.Text `json:"profile_image_url"`
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Biography string `json:"biography"`
 }
 
 func (q *Queries) CreateCatalogPerson(ctx context.Context, arg CreateCatalogPersonParams) (CreateCatalogPersonRow, error) {
-	row := q.db.QueryRow(ctx, createCatalogPerson, arg.Name, arg.Biography, arg.ProfileImageUrl)
+	row := q.db.QueryRow(ctx, createCatalogPerson, arg.Name, arg.Biography)
 	var i CreateCatalogPersonRow
-	err := row.Scan(
-		&i.ID,
-		&i.Name,
-		&i.Biography,
-		&i.ProfileImageUrl,
-	)
+	err := row.Scan(&i.ID, &i.Name, &i.Biography)
 	return i, err
 }
 
@@ -469,8 +458,6 @@ INSERT INTO titles (
     release_date,
     runtime_minutes,
     maturity_rating,
-    poster_url,
-    backdrop_url,
     video_url
 )
 VALUES (
@@ -480,9 +467,7 @@ VALUES (
     $4::date,
     $5::integer,
     $6::varchar,
-    $7::text,
-    $8::text,
-    $9::text
+    $7::text
 )
 RETURNING
     id::text AS id,
@@ -492,8 +477,6 @@ RETURNING
     release_date,
     runtime_minutes,
     maturity_rating,
-    poster_url,
-    backdrop_url,
     video_url,
     created_at,
     updated_at
@@ -506,8 +489,6 @@ type CreateCatalogTitleParams struct {
 	ReleaseDate    pgtype.Date `json:"release_date"`
 	RuntimeMinutes pgtype.Int4 `json:"runtime_minutes"`
 	MaturityRating pgtype.Text `json:"maturity_rating"`
-	PosterUrl      pgtype.Text `json:"poster_url"`
-	BackdropUrl    pgtype.Text `json:"backdrop_url"`
 	VideoUrl       pgtype.Text `json:"video_url"`
 }
 
@@ -519,8 +500,6 @@ type CreateCatalogTitleRow struct {
 	ReleaseDate    pgtype.Date        `json:"release_date"`
 	RuntimeMinutes pgtype.Int4        `json:"runtime_minutes"`
 	MaturityRating pgtype.Text        `json:"maturity_rating"`
-	PosterUrl      pgtype.Text        `json:"poster_url"`
-	BackdropUrl    pgtype.Text        `json:"backdrop_url"`
 	VideoUrl       pgtype.Text        `json:"video_url"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
@@ -534,8 +513,6 @@ func (q *Queries) CreateCatalogTitle(ctx context.Context, arg CreateCatalogTitle
 		arg.ReleaseDate,
 		arg.RuntimeMinutes,
 		arg.MaturityRating,
-		arg.PosterUrl,
-		arg.BackdropUrl,
 		arg.VideoUrl,
 	)
 	var i CreateCatalogTitleRow
@@ -547,8 +524,6 @@ func (q *Queries) CreateCatalogTitle(ctx context.Context, arg CreateCatalogTitle
 		&i.ReleaseDate,
 		&i.RuntimeMinutes,
 		&i.MaturityRating,
-		&i.PosterUrl,
-		&i.BackdropUrl,
 		&i.VideoUrl,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -635,17 +610,19 @@ func (q *Queries) GetCatalogGenreByID(ctx context.Context, id pgtype.UUID) (GetC
 }
 
 const getCatalogPersonByID = `-- name: GetCatalogPersonByID :one
-SELECT id::text AS id, name, biography, profile_image_url
-FROM people
-WHERE id = $1::uuid
+SELECT p.id::text AS id, p.name, p.biography,
+    COALESCE((SELECT ci.url FROM catalog_images AS ci
+              WHERE ci.person_id = p.id AND ci.image_type = 'profile' AND ci.is_primary LIMIT 1), '')::text AS profile_image_url
+FROM people AS p
+WHERE p.id = $1::uuid
 LIMIT 1
 `
 
 type GetCatalogPersonByIDRow struct {
-	ID              string      `json:"id"`
-	Name            string      `json:"name"`
-	Biography       string      `json:"biography"`
-	ProfileImageUrl pgtype.Text `json:"profile_image_url"`
+	ID              string `json:"id"`
+	Name            string `json:"name"`
+	Biography       string `json:"biography"`
+	ProfileImageUrl string `json:"profile_image_url"`
 }
 
 func (q *Queries) GetCatalogPersonByID(ctx context.Context, id pgtype.UUID) (GetCatalogPersonByIDRow, error) {
@@ -669,9 +646,10 @@ SELECT
     release_date,
     runtime_minutes,
     maturity_rating,
-    poster_url,
-    backdrop_url,
-    video_url,
+    COALESCE((SELECT ci.url FROM catalog_images AS ci
+              WHERE ci.title_id = titles.id AND ci.image_type = 'poster' AND ci.is_primary LIMIT 1), '')::text AS poster_url,
+    COALESCE((SELECT ci.url FROM catalog_images AS ci
+              WHERE ci.title_id = titles.id AND ci.image_type = 'backdrop' AND ci.is_primary LIMIT 1), '')::text AS backdrop_url,
     created_at,
     updated_at
 FROM titles
@@ -688,9 +666,8 @@ type GetCatalogTitleByIDRow struct {
 	ReleaseDate    pgtype.Date        `json:"release_date"`
 	RuntimeMinutes pgtype.Int4        `json:"runtime_minutes"`
 	MaturityRating pgtype.Text        `json:"maturity_rating"`
-	PosterUrl      pgtype.Text        `json:"poster_url"`
-	BackdropUrl    pgtype.Text        `json:"backdrop_url"`
-	VideoUrl       pgtype.Text        `json:"video_url"`
+	PosterUrl      string             `json:"poster_url"`
+	BackdropUrl    string             `json:"backdrop_url"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 }
@@ -708,7 +685,6 @@ func (q *Queries) GetCatalogTitleByID(ctx context.Context, id pgtype.UUID) (GetC
 		&i.MaturityRating,
 		&i.PosterUrl,
 		&i.BackdropUrl,
-		&i.VideoUrl,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -852,8 +828,10 @@ func (q *Queries) ListCatalogImagesByOwner(ctx context.Context, arg ListCatalogI
 }
 
 const listCatalogPeople = `-- name: ListCatalogPeople :many
-SELECT id::text AS id, name, biography, profile_image_url
-FROM people
+SELECT p.id::text AS id, p.name, p.biography,
+    COALESCE((SELECT ci.url FROM catalog_images AS ci
+              WHERE ci.person_id = p.id AND ci.image_type = 'profile' AND ci.is_primary LIMIT 1), '')::text AS profile_image_url
+FROM people AS p
 WHERE ($1::text IS NULL
        OR name ILIKE '%' || $1::text || '%'
        OR biography ILIKE '%' || $1::text || '%')
@@ -869,10 +847,10 @@ type ListCatalogPeopleParams struct {
 }
 
 type ListCatalogPeopleRow struct {
-	ID              string      `json:"id"`
-	Name            string      `json:"name"`
-	Biography       string      `json:"biography"`
-	ProfileImageUrl pgtype.Text `json:"profile_image_url"`
+	ID              string `json:"id"`
+	Name            string `json:"name"`
+	Biography       string `json:"biography"`
+	ProfileImageUrl string `json:"profile_image_url"`
 }
 
 func (q *Queries) ListCatalogPeople(ctx context.Context, arg ListCatalogPeopleParams) ([]ListCatalogPeopleRow, error) {
@@ -909,8 +887,10 @@ SELECT
     t.release_date,
     t.runtime_minutes,
     t.maturity_rating,
-    t.poster_url,
-    t.backdrop_url,
+    COALESCE((SELECT ci.url FROM catalog_images AS ci
+              WHERE ci.title_id = t.id AND ci.image_type = 'poster' AND ci.is_primary LIMIT 1), '')::text AS poster_url,
+    COALESCE((SELECT ci.url FROM catalog_images AS ci
+              WHERE ci.title_id = t.id AND ci.image_type = 'backdrop' AND ci.is_primary LIMIT 1), '')::text AS backdrop_url,
     t.created_at,
     t.updated_at
 FROM titles AS t
@@ -957,8 +937,8 @@ type ListCatalogTitlesRow struct {
 	ReleaseDate    pgtype.Date        `json:"release_date"`
 	RuntimeMinutes pgtype.Int4        `json:"runtime_minutes"`
 	MaturityRating pgtype.Text        `json:"maturity_rating"`
-	PosterUrl      pgtype.Text        `json:"poster_url"`
-	BackdropUrl    pgtype.Text        `json:"backdrop_url"`
+	PosterUrl      string             `json:"poster_url"`
+	BackdropUrl    string             `json:"backdrop_url"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 }
@@ -1013,7 +993,6 @@ SELECT
     description,
     release_date,
     runtime_minutes,
-    video_url,
     created_at,
     updated_at
 FROM episodes
@@ -1038,7 +1017,6 @@ type ListEpisodesBySeasonIDRow struct {
 	Description    string             `json:"description"`
 	ReleaseDate    pgtype.Date        `json:"release_date"`
 	RuntimeMinutes pgtype.Int4        `json:"runtime_minutes"`
-	VideoUrl       pgtype.Text        `json:"video_url"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 }
@@ -1060,7 +1038,6 @@ func (q *Queries) ListEpisodesBySeasonID(ctx context.Context, seasonID pgtype.UU
 			&i.Description,
 			&i.ReleaseDate,
 			&i.RuntimeMinutes,
-			&i.VideoUrl,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -1479,27 +1456,26 @@ const updateCatalogPerson = `-- name: UpdateCatalogPerson :one
 UPDATE people
 SET name = CASE WHEN $1::boolean THEN $2::varchar ELSE name END,
     biography = CASE WHEN $3::boolean THEN $4::text ELSE biography END,
-    profile_image_url = CASE WHEN $5::boolean THEN $6::text ELSE profile_image_url END,
     updated_at = NOW()
-WHERE id = $7::uuid
-RETURNING id::text AS id, name, biography, profile_image_url
+WHERE id = $5::uuid
+RETURNING id::text AS id, name, biography,
+    COALESCE((SELECT ci.url FROM catalog_images AS ci
+              WHERE ci.person_id = people.id AND ci.image_type = 'profile' AND ci.is_primary LIMIT 1), '')::text AS profile_image_url
 `
 
 type UpdateCatalogPersonParams struct {
-	NameSet            bool        `json:"name_set"`
-	Name               string      `json:"name"`
-	BiographySet       bool        `json:"biography_set"`
-	Biography          string      `json:"biography"`
-	ProfileImageUrlSet bool        `json:"profile_image_url_set"`
-	ProfileImageUrl    pgtype.Text `json:"profile_image_url"`
-	ID                 pgtype.UUID `json:"id"`
+	NameSet      bool        `json:"name_set"`
+	Name         string      `json:"name"`
+	BiographySet bool        `json:"biography_set"`
+	Biography    string      `json:"biography"`
+	ID           pgtype.UUID `json:"id"`
 }
 
 type UpdateCatalogPersonRow struct {
-	ID              string      `json:"id"`
-	Name            string      `json:"name"`
-	Biography       string      `json:"biography"`
-	ProfileImageUrl pgtype.Text `json:"profile_image_url"`
+	ID              string `json:"id"`
+	Name            string `json:"name"`
+	Biography       string `json:"biography"`
+	ProfileImageUrl string `json:"profile_image_url"`
 }
 
 func (q *Queries) UpdateCatalogPerson(ctx context.Context, arg UpdateCatalogPersonParams) (UpdateCatalogPersonRow, error) {
@@ -1508,8 +1484,6 @@ func (q *Queries) UpdateCatalogPerson(ctx context.Context, arg UpdateCatalogPers
 		arg.Name,
 		arg.BiographySet,
 		arg.Biography,
-		arg.ProfileImageUrlSet,
-		arg.ProfileImageUrl,
 		arg.ID,
 	)
 	var i UpdateCatalogPersonRow
@@ -1601,16 +1575,14 @@ SET title = CASE WHEN $1::boolean THEN $2::varchar ELSE title END,
     release_date = CASE WHEN $5::boolean THEN $6::date ELSE release_date END,
     runtime_minutes = CASE WHEN $7::boolean THEN $8::integer ELSE runtime_minutes END,
     maturity_rating = CASE WHEN $9::boolean THEN $10::varchar ELSE maturity_rating END,
-    poster_url = CASE WHEN $11::boolean THEN $12::text ELSE poster_url END,
-    backdrop_url = CASE WHEN $13::boolean THEN $14::text ELSE backdrop_url END,
-    video_url = CASE WHEN $15::boolean THEN $16::text ELSE video_url END,
+    video_url = CASE WHEN $11::boolean THEN $12::text ELSE video_url END,
     archived_at = CASE
-        WHEN $17::boolean AND $18::boolean THEN COALESCE(archived_at, NOW())
-        WHEN $17::boolean THEN NULL
+        WHEN $13::boolean AND $14::boolean THEN COALESCE(archived_at, NOW())
+        WHEN $13::boolean THEN NULL
         ELSE archived_at
     END,
     updated_at = NOW()
-WHERE id = $19::uuid
+WHERE id = $15::uuid
 RETURNING
     id::text AS id,
     type,
@@ -1619,8 +1591,10 @@ RETURNING
     release_date,
     runtime_minutes,
     maturity_rating,
-    poster_url,
-    backdrop_url,
+    COALESCE((SELECT ci.url FROM catalog_images AS ci
+              WHERE ci.title_id = titles.id AND ci.image_type = 'poster' AND ci.is_primary LIMIT 1), '')::text AS poster_url,
+    COALESCE((SELECT ci.url FROM catalog_images AS ci
+              WHERE ci.title_id = titles.id AND ci.image_type = 'backdrop' AND ci.is_primary LIMIT 1), '')::text AS backdrop_url,
     video_url,
     created_at,
     updated_at,
@@ -1638,10 +1612,6 @@ type UpdateCatalogTitleParams struct {
 	RuntimeMinutes    pgtype.Int4 `json:"runtime_minutes"`
 	MaturityRatingSet bool        `json:"maturity_rating_set"`
 	MaturityRating    pgtype.Text `json:"maturity_rating"`
-	PosterUrlSet      bool        `json:"poster_url_set"`
-	PosterUrl         pgtype.Text `json:"poster_url"`
-	BackdropUrlSet    bool        `json:"backdrop_url_set"`
-	BackdropUrl       pgtype.Text `json:"backdrop_url"`
 	VideoUrlSet       bool        `json:"video_url_set"`
 	VideoUrl          pgtype.Text `json:"video_url"`
 	ArchivedSet       bool        `json:"archived_set"`
@@ -1657,8 +1627,8 @@ type UpdateCatalogTitleRow struct {
 	ReleaseDate    pgtype.Date        `json:"release_date"`
 	RuntimeMinutes pgtype.Int4        `json:"runtime_minutes"`
 	MaturityRating pgtype.Text        `json:"maturity_rating"`
-	PosterUrl      pgtype.Text        `json:"poster_url"`
-	BackdropUrl    pgtype.Text        `json:"backdrop_url"`
+	PosterUrl      string             `json:"poster_url"`
+	BackdropUrl    string             `json:"backdrop_url"`
 	VideoUrl       pgtype.Text        `json:"video_url"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
@@ -1677,10 +1647,6 @@ func (q *Queries) UpdateCatalogTitle(ctx context.Context, arg UpdateCatalogTitle
 		arg.RuntimeMinutes,
 		arg.MaturityRatingSet,
 		arg.MaturityRating,
-		arg.PosterUrlSet,
-		arg.PosterUrl,
-		arg.BackdropUrlSet,
-		arg.BackdropUrl,
 		arg.VideoUrlSet,
 		arg.VideoUrl,
 		arg.ArchivedSet,

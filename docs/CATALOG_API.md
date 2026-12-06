@@ -46,7 +46,7 @@ Example request bodies:
 ```
 
 ```json
-{"name":"Example Actor","biography":"An example performer.","profile_image_url":"https://example.com/actor.jpg"}
+{"name":"Example Actor","biography":"An example performer."}
 ```
 
 ```json
@@ -57,8 +57,6 @@ Example request bodies:
   "release_date":"2024-06-01",
   "runtime_minutes":110,
   "maturity_rating":"PG-13",
-  "poster_url":"https://example.com/poster.jpg",
-  "backdrop_url":"https://example.com/backdrop.jpg",
   "video_url":"https://media.example.com/movie/master.m3u8",
   "genre_ids":["<genre-id>"],
   "cast":[{"person_id":"<person-id>","role":"actor","character_name":"Alex","billing_order":1}]
@@ -79,15 +77,15 @@ PATCH requests return `200 OK` with the updated resource. Fields omitted from th
 
 ## Video links
 
-Movies can have a `video_url` on the title. Series are containers, so assign a separate `video_url` to each playable episode instead; a series title itself cannot have one. The public movie detail and episode responses include `video_url` when set. This stores a URL only—it does not upload, host, validate playback, check licensing, or protect access to the linked media. Use media you are authorized to link to; anyone who can access the URL may be able to play or share it directly.
+Movies can have a `video_url` on the title. Series are containers, so assign a separate `video_url` to each playable episode instead; a series title itself cannot have one. Public Catalog responses do not include stream URLs. An authenticated playback request checks profile ownership and the account's active subscription, then returns the URL only when it creates a playback session. This stores a URL only—it does not upload, host, validate HLS playback, check licensing, or protect a public media link from being copied once returned. Use media you are authorized to link to.
 
-For example, set a movie stream while creating it, or add/change/clear it later with `PATCH /admin/catalog/titles/{titleId}` using `{"video_url":"https://media.example.com/movie/master.m3u8"}` or `{"video_url":null}`. Set an episode stream through its create request above or `PATCH /admin/catalog/episodes/{episodeId}` with the same `video_url` field. Read it from `GET /catalog/titles/{titleId}` for movies or `GET /catalog/seasons/{seasonId}/episodes` for series episodes.
+For example, set a movie stream while creating it, or add/change/clear it later with `PATCH /admin/catalog/titles/{titleId}` using `{"video_url":"https://media.example.com/movie/master.m3u8"}` or `{"video_url":null}`. Set an episode stream through its create request above or `PATCH /admin/catalog/episodes/{episodeId}` with the same `video_url` field. Do not fetch a stream from Catalog details; use `POST /playback/sessions` as described in [Playback API](PLAYBACK_API.md).
 
 DELETE requests for titles, seasons, and episodes return `204 No Content` and archive the resource instead of removing its database row. Archived resources are hidden from public browsing; archiving a title also makes its seasons and episodes unavailable publicly without deleting them. Genre and person deletion is permanent and returns `409 Conflict` while any title still references that record, including archived titles.
 
 ## Images
 
-The image table stores image URLs and metadata; it does not upload, copy, resize, or serve image files. Clients should render the returned `url` directly. The image owner is constrained by a foreign key to exactly one title, person, season, or episode. Applying the image migration also copies existing title poster/backdrop and person profile URLs into this table; the original URL fields remain available for compatibility, while new gallery images use these routes.
+The image table is the canonical source for all Catalog images; it does not upload, copy, resize, or serve image files. Clients should render the returned `url` directly. The image owner is constrained by a foreign key to exactly one title, person, season, or episode. Migration `00010` copies existing title poster/backdrop and person profile URLs into primary image records, then removes the duplicate URL columns. Public title and person responses retain `poster_url`, `backdrop_url`, and `profile_image_url` as convenience fields resolved from the primary image of that type. All other image records and licensing metadata are available from the images endpoint.
 
 `ownerType` is one of `titles`, `people`, `seasons`, or `episodes`. Image types allowed for titles are `poster`, `backdrop`, `still`, `logo`, and `other`; people allow `profile` and `other`; seasons allow `poster`, `backdrop`, `still`, and `other`; episodes allow `poster`, `still`, and `other`. Public listing returns an empty `images` array when an item has no gallery images and returns `404` for missing or archived owners. Images are ordered by type, primary status, `sort_order`, and creation time. Each owner may have at most one primary image per type; a conflicting primary change returns `409`.
 
@@ -139,11 +137,11 @@ Image creation returns `201`, updates return `200`, and deletion returns `204`. 
 Example update bodies (title, person, season/episode, and restore respectively):
 
 ```json
-{"title":"Updated Film","poster_url":null,"genre_ids":[],"cast":[]}
+{"title":"Updated Film","genre_ids":[],"cast":[]}
 ```
 
 ```json
-{"name":"Updated Performer","profile_image_url":null}
+{"name":"Updated Performer"}
 ```
 
 ```json

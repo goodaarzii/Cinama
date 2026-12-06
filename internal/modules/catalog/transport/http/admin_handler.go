@@ -118,8 +118,6 @@ type CreateTitleRequest struct {
 	ReleaseDate    string              `json:"release_date"`
 	RuntimeMinutes *int32              `json:"runtime_minutes"`
 	MaturityRating *string             `json:"maturity_rating"`
-	PosterURL      *string             `json:"poster_url"`
-	BackdropURL    *string             `json:"backdrop_url"`
 	VideoURL       *string             `json:"video_url"`
 	GenreIDs       []string            `json:"genre_ids"`
 	Cast           []CreateCastRequest `json:"cast"`
@@ -138,9 +136,8 @@ type CreateGenreRequest struct {
 }
 
 type CreatePersonRequest struct {
-	Name            string  `json:"name"`
-	Biography       string  `json:"biography"`
-	ProfileImageURL *string `json:"profile_image_url"`
+	Name      string `json:"name"`
+	Biography string `json:"biography"`
 }
 
 type CreateSeasonRequest struct {
@@ -185,8 +182,6 @@ func (h *AdminHandler) CreateTitle(c *gin.Context) {
 		ReleaseDate:    releaseDate,
 		RuntimeMinutes: request.RuntimeMinutes,
 		MaturityRating: request.MaturityRating,
-		PosterURL:      request.PosterURL,
-		BackdropURL:    request.BackdropURL,
 		VideoURL:       request.VideoURL,
 		GenreIDs:       request.GenreIDs,
 		Cast:           cast,
@@ -222,9 +217,8 @@ func (h *AdminHandler) CreatePerson(c *gin.Context) {
 		return
 	}
 	person, err := h.createPerson.Execute(c.Request.Context(), application.CreatePersonInput{
-		Name:            request.Name,
-		Biography:       request.Biography,
-		ProfileImageURL: request.ProfileImageURL,
+		Name:      request.Name,
+		Biography: request.Biography,
 	})
 	if err != nil {
 		writeCatalogError(c, err)
