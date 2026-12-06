@@ -496,3 +496,25 @@ First explain the proposed folder structure, main.go, configuration, router, and
 I want to understand every important architectural decision and write the code myself.
 
 The project name is **Cinama**. Keep this name consistent in examples, documentation, and package references.
+
+## 13. Web demo
+
+The responsive React client is in [`web`](web). Start PostgreSQL and apply migrations if needed, then run the API in one GoLand Terminal:
+
+```text
+task db:up
+task migrate:up
+task app:run
+```
+
+In a second terminal, start the web client:
+
+```text
+cd web
+npm install
+npm run dev
+```
+
+Open `http://127.0.0.1:5173`. Vite proxies `/api` requests to the Go API at `http://localhost:8080`, so the API does not need a separate CORS configuration. Run `npm run build` in `web` to validate and create the production bundle in `web/dist`.
+
+For the supplied branding, copy `logoOne.svg` to `web/public/logo-one.svg` and `logoTwo.svg` to `web/public/logo-two.svg`; see [`web/BRANDING.md`](web/BRANDING.md). Until the large logo is present, the header displays a Cinama wordmark. The demo UI is intentionally separate from the Go server; serve the production bundle with a static web host or reverse proxy.
