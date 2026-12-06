@@ -52,7 +52,7 @@ func TestUpdateTitleBindsPartialFieldsAndExplicitClears(t *testing.T) {
 	router := gin.New()
 	RegisterAdminRoutes(router.Group("/admin/catalog"), handler)
 	request := httptest.NewRequest(http.MethodPatch, "/admin/catalog/titles/title-1", strings.NewReader(
-		`{"title":"Arrival","poster_url":null,"genre_ids":[],"cast":[],"archived":false}`,
+		`{"title":"Arrival","poster_url":null,"video_url":null,"genre_ids":[],"cast":[],"archived":false}`,
 	))
 	request.Header.Set("Content-Type", "application/json")
 	response := httptest.NewRecorder()
@@ -66,6 +66,9 @@ func TestUpdateTitleBindsPartialFieldsAndExplicitClears(t *testing.T) {
 	}
 	if !useCase.input.PosterURL.Set || useCase.input.PosterURL.Value != nil {
 		t.Fatalf("null poster URL should clear it: %+v", useCase.input.PosterURL)
+	}
+	if !useCase.input.VideoURL.Set || useCase.input.VideoURL.Value != nil {
+		t.Fatalf("null video URL should clear it: %+v", useCase.input.VideoURL)
 	}
 	if !useCase.input.GenreIDs.Set || useCase.input.GenreIDs.Value == nil || len(*useCase.input.GenreIDs.Value) != 0 {
 		t.Fatalf("empty genre list should be preserved: %+v", useCase.input.GenreIDs)

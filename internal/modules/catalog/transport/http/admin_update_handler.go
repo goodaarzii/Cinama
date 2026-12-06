@@ -41,6 +41,7 @@ type UpdateTitleRequest struct {
 	MaturityRating patchField[string]              `json:"maturity_rating"`
 	PosterURL      patchField[string]              `json:"poster_url"`
 	BackdropURL    patchField[string]              `json:"backdrop_url"`
+	VideoURL       patchField[string]              `json:"video_url"`
 	GenreIDs       patchField[[]string]            `json:"genre_ids"`
 	Cast           patchField[[]CreateCastRequest] `json:"cast"`
 	Archived       patchField[bool]                `json:"archived"`
@@ -70,6 +71,7 @@ type UpdateEpisodeRequest struct {
 	Description    patchField[string] `json:"description"`
 	ReleaseDate    patchField[string] `json:"release_date"`
 	RuntimeMinutes patchField[int32]  `json:"runtime_minutes"`
+	VideoURL       patchField[string] `json:"video_url"`
 	Archived       patchField[bool]   `json:"archived"`
 }
 
@@ -106,6 +108,7 @@ func (h *AdminHandler) UpdateTitle(c *gin.Context) {
 		MaturityRating: request.MaturityRating.applicationField(),
 		PosterURL:      request.PosterURL.applicationField(),
 		BackdropURL:    request.BackdropURL.applicationField(),
+		VideoURL:       request.VideoURL.applicationField(),
 		GenreIDs:       request.GenreIDs.applicationField(),
 		Cast:           cast,
 		Archived:       request.Archived.applicationField(),
@@ -193,6 +196,7 @@ func (h *AdminHandler) UpdateEpisode(c *gin.Context) {
 		Description:    request.Description.applicationField(),
 		ReleaseDate:    releaseDate,
 		RuntimeMinutes: request.RuntimeMinutes.applicationField(),
+		VideoURL:       request.VideoURL.applicationField(),
 		Archived:       request.Archived.applicationField(),
 	})
 	if err != nil {

@@ -19,6 +19,7 @@ type CreateTitleInput struct {
 	MaturityRating *string
 	PosterURL      *string
 	BackdropURL    *string
+	VideoURL       *string
 	GenreIDs       []string
 	Cast           []CreateCastInput
 }
@@ -53,6 +54,7 @@ type CreateEpisodeInput struct {
 	Description    string
 	ReleaseDate    *time.Time
 	RuntimeMinutes *int32
+	VideoURL       *string
 }
 
 type CatalogWriter interface {
@@ -178,8 +180,9 @@ func (uc *CreateEpisodeUseCase) Execute(
 	}
 	input.Title = strings.TrimSpace(input.Title)
 	input.Description = strings.TrimSpace(input.Description)
+	input.VideoURL, _ = normalizeURL(input.VideoURL)
 	if input.EpisodeNumber < 1 || !validText(input.Title, 255) || !utf8.ValidString(input.Description) ||
-		!validOptionalDate(input.ReleaseDate) || !validRuntime(input.RuntimeMinutes) {
+		!validOptionalDate(input.ReleaseDate) || !validRuntime(input.RuntimeMinutes) || !validOptionalURL(input.VideoURL) {
 		return domain.Episode{}, domain.ErrInvalidInput
 	}
 	return uc.catalog.CreateEpisode(ctx, seasonID, input)
@@ -192,10 +195,12 @@ func normalizeCreateTitle(input CreateTitleInput) (CreateTitleInput, error) {
 	input.MaturityRating = normalizeOptionalText(input.MaturityRating)
 	input.PosterURL, _ = normalizeURL(input.PosterURL)
 	input.BackdropURL, _ = normalizeURL(input.BackdropURL)
+	input.VideoURL, _ = normalizeURL(input.VideoURL)
 	if (input.Type != domain.ContentTypeMovie && input.Type != domain.ContentTypeSeries) ||
 		!validText(input.Title, 255) || !utf8.ValidString(input.Description) || input.ReleaseDate.IsZero() ||
 		!validRuntime(input.RuntimeMinutes) || !validTextPointer(input.MaturityRating, 20) ||
-		!validOptionalURL(input.PosterURL) || !validOptionalURL(input.BackdropURL) ||
+		!validOptionalURL(input.PosterURL) || !validOptionalURL(input.BackdropURL) || !validOptionalURL(input.VideoURL) ||
+		(input.Type == domain.ContentTypeSeries && input.VideoURL != nil) ||
 		len(input.GenreIDs) > 50 || len(input.Cast) > 100 {
 		return CreateTitleInput{}, domain.ErrInvalidInput
 	}

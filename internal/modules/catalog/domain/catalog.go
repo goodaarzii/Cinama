@@ -19,6 +19,7 @@ type Title struct {
 	MaturityRating *string
 	PosterURL      *string
 	BackdropURL    *string
+	VideoURL       *string
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
 	Archived       bool
@@ -66,6 +67,7 @@ type Episode struct {
 	Description    string
 	ReleaseDate    *time.Time
 	RuntimeMinutes *int32
+	VideoURL       *string
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
 	Archived       bool

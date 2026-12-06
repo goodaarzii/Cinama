@@ -37,7 +37,7 @@ The API base URL is `http://localhost:8080/api/v1`.
 | `PATCH` | `/admin/catalog/images/{imageId}` | Update image metadata (admin) |
 | `DELETE` | `/admin/catalog/images/{imageId}` | Delete an image record (admin) |
 
-All admin requests use `Authorization: Bearer {{token}}` and `Content-Type: application/json`. Create genres and people first if the title needs them; use their returned IDs in `genre_ids` and `cast[].person_id`. Dates use `YYYY-MM-DD`; image links must be absolute `http://` or `https://` URLs. Title creation and its genre/cast links are saved in one transaction.
+All admin requests use `Authorization: Bearer {{token}}` and `Content-Type: application/json`. Create genres and people first if the title needs them; use their returned IDs in `genre_ids` and `cast[].person_id`. Dates use `YYYY-MM-DD`; image and video links must be absolute `http://` or `https://` URLs. Title creation and its genre/cast links are saved in one transaction.
 
 Example request bodies:
 
@@ -59,6 +59,7 @@ Example request bodies:
   "maturity_rating":"PG-13",
   "poster_url":"https://example.com/poster.jpg",
   "backdrop_url":"https://example.com/backdrop.jpg",
+  "video_url":"https://media.example.com/movie/master.m3u8",
   "genre_ids":["<genre-id>"],
   "cast":[{"person_id":"<person-id>","role":"actor","character_name":"Alex","billing_order":1}]
 }
@@ -69,12 +70,18 @@ Example request bodies:
 ```
 
 ```json
-{"episode_number":1,"title":"Pilot","description":"The first episode.","release_date":"2024-06-01","runtime_minutes":45}
+{"episode_number":1,"title":"Pilot","description":"The first episode.","release_date":"2024-06-01","runtime_minutes":45,"video_url":"https://media.example.com/series/episode-1/master.m3u8"}
 ```
 
 Create requests return `201 Created` with the created resource. Invalid input returns `400`, a non-admin account gets `403`, a missing referenced resource returns `404`, and duplicate genres/seasons/episodes return `409`.
 
-PATCH requests return `200 OK` with the updated resource. Fields omitted from the body stay unchanged. Send `null` to clear nullable values such as image URLs, maturity rating, runtime, and season/episode release dates; title `release_date` is required and cannot be cleared. Send an empty `genre_ids` or `cast` array to remove all links; these arrays cannot be `null`. Use `{"archived":false}` to restore a previously archived title, season, or episode. Invalid patches return `400`, missing resources return `404`, and uniqueness or reference conflicts return `409`.
+PATCH requests return `200 OK` with the updated resource. Fields omitted from the body stay unchanged. Send `null` to clear nullable values such as image/video URLs, maturity rating, runtime, and season/episode release dates; title `release_date` is required and cannot be cleared. Send an empty `genre_ids` or `cast` array to remove all links; these arrays cannot be `null`. Use `{"archived":false}` to restore a previously archived title, season, or episode. Invalid patches return `400`, missing resources return `404`, and uniqueness or reference conflicts return `409`.
+
+## Video links
+
+Movies can have a `video_url` on the title. Series are containers, so assign a separate `video_url` to each playable episode instead; a series title itself cannot have one. The public movie detail and episode responses include `video_url` when set. This stores a URL only—it does not upload, host, validate playback, check licensing, or protect access to the linked media. Use media you are authorized to link to; anyone who can access the URL may be able to play or share it directly.
+
+For example, set a movie stream while creating it, or add/change/clear it later with `PATCH /admin/catalog/titles/{titleId}` using `{"video_url":"https://media.example.com/movie/master.m3u8"}` or `{"video_url":null}`. Set an episode stream through its create request above or `PATCH /admin/catalog/episodes/{episodeId}` with the same `video_url` field. Read it from `GET /catalog/titles/{titleId}` for movies or `GET /catalog/seasons/{seasonId}/episodes` for series episodes.
 
 DELETE requests for titles, seasons, and episodes return `204 No Content` and archive the resource instead of removing its database row. Archived resources are hidden from public browsing; archiving a title also makes its seasons and episodes unavailable publicly without deleting them. Genre and person deletion is permanent and returns `409 Conflict` while any title still references that record, including archived titles.
 

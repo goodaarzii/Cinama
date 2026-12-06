@@ -185,14 +185,15 @@ func (q *Queries) CountCatalogTitles(ctx context.Context, arg CountCatalogTitles
 }
 
 const createCatalogEpisode = `-- name: CreateCatalogEpisode :one
-INSERT INTO episodes (season_id, episode_number, title, description, release_date, runtime_minutes)
+INSERT INTO episodes (season_id, episode_number, title, description, release_date, runtime_minutes, video_url)
 VALUES (
     $1::uuid,
     $2::integer,
     $3::varchar,
     $4::text,
     $5::date,
-    $6::integer
+    $6::integer,
+    $7::text
 )
 RETURNING
     id::text AS id,
@@ -202,6 +203,7 @@ RETURNING
     description,
     release_date,
     runtime_minutes,
+    video_url,
     created_at,
     updated_at
 `
@@ -213,6 +215,7 @@ type CreateCatalogEpisodeParams struct {
 	Description    string      `json:"description"`
 	ReleaseDate    pgtype.Date `json:"release_date"`
 	RuntimeMinutes pgtype.Int4 `json:"runtime_minutes"`
+	VideoUrl       pgtype.Text `json:"video_url"`
 }
 
 type CreateCatalogEpisodeRow struct {
@@ -223,6 +226,7 @@ type CreateCatalogEpisodeRow struct {
 	Description    string             `json:"description"`
 	ReleaseDate    pgtype.Date        `json:"release_date"`
 	RuntimeMinutes pgtype.Int4        `json:"runtime_minutes"`
+	VideoUrl       pgtype.Text        `json:"video_url"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 }
@@ -235,6 +239,7 @@ func (q *Queries) CreateCatalogEpisode(ctx context.Context, arg CreateCatalogEpi
 		arg.Description,
 		arg.ReleaseDate,
 		arg.RuntimeMinutes,
+		arg.VideoUrl,
 	)
 	var i CreateCatalogEpisodeRow
 	err := row.Scan(
@@ -245,6 +250,7 @@ func (q *Queries) CreateCatalogEpisode(ctx context.Context, arg CreateCatalogEpi
 		&i.Description,
 		&i.ReleaseDate,
 		&i.RuntimeMinutes,
+		&i.VideoUrl,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -464,7 +470,8 @@ INSERT INTO titles (
     runtime_minutes,
     maturity_rating,
     poster_url,
-    backdrop_url
+    backdrop_url,
+    video_url
 )
 VALUES (
     $1::varchar,
@@ -474,7 +481,8 @@ VALUES (
     $5::integer,
     $6::varchar,
     $7::text,
-    $8::text
+    $8::text,
+    $9::text
 )
 RETURNING
     id::text AS id,
@@ -486,6 +494,7 @@ RETURNING
     maturity_rating,
     poster_url,
     backdrop_url,
+    video_url,
     created_at,
     updated_at
 `
@@ -499,6 +508,7 @@ type CreateCatalogTitleParams struct {
 	MaturityRating pgtype.Text `json:"maturity_rating"`
 	PosterUrl      pgtype.Text `json:"poster_url"`
 	BackdropUrl    pgtype.Text `json:"backdrop_url"`
+	VideoUrl       pgtype.Text `json:"video_url"`
 }
 
 type CreateCatalogTitleRow struct {
@@ -511,6 +521,7 @@ type CreateCatalogTitleRow struct {
 	MaturityRating pgtype.Text        `json:"maturity_rating"`
 	PosterUrl      pgtype.Text        `json:"poster_url"`
 	BackdropUrl    pgtype.Text        `json:"backdrop_url"`
+	VideoUrl       pgtype.Text        `json:"video_url"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 }
@@ -525,6 +536,7 @@ func (q *Queries) CreateCatalogTitle(ctx context.Context, arg CreateCatalogTitle
 		arg.MaturityRating,
 		arg.PosterUrl,
 		arg.BackdropUrl,
+		arg.VideoUrl,
 	)
 	var i CreateCatalogTitleRow
 	err := row.Scan(
@@ -537,6 +549,7 @@ func (q *Queries) CreateCatalogTitle(ctx context.Context, arg CreateCatalogTitle
 		&i.MaturityRating,
 		&i.PosterUrl,
 		&i.BackdropUrl,
+		&i.VideoUrl,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -658,6 +671,7 @@ SELECT
     maturity_rating,
     poster_url,
     backdrop_url,
+    video_url,
     created_at,
     updated_at
 FROM titles
@@ -676,6 +690,7 @@ type GetCatalogTitleByIDRow struct {
 	MaturityRating pgtype.Text        `json:"maturity_rating"`
 	PosterUrl      pgtype.Text        `json:"poster_url"`
 	BackdropUrl    pgtype.Text        `json:"backdrop_url"`
+	VideoUrl       pgtype.Text        `json:"video_url"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 }
@@ -693,6 +708,7 @@ func (q *Queries) GetCatalogTitleByID(ctx context.Context, id pgtype.UUID) (GetC
 		&i.MaturityRating,
 		&i.PosterUrl,
 		&i.BackdropUrl,
+		&i.VideoUrl,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -997,6 +1013,7 @@ SELECT
     description,
     release_date,
     runtime_minutes,
+    video_url,
     created_at,
     updated_at
 FROM episodes
@@ -1021,6 +1038,7 @@ type ListEpisodesBySeasonIDRow struct {
 	Description    string             `json:"description"`
 	ReleaseDate    pgtype.Date        `json:"release_date"`
 	RuntimeMinutes pgtype.Int4        `json:"runtime_minutes"`
+	VideoUrl       pgtype.Text        `json:"video_url"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 }
@@ -1042,6 +1060,7 @@ func (q *Queries) ListEpisodesBySeasonID(ctx context.Context, seasonID pgtype.UU
 			&i.Description,
 			&i.ReleaseDate,
 			&i.RuntimeMinutes,
+			&i.VideoUrl,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -1229,13 +1248,14 @@ SET episode_number = CASE WHEN $1::boolean THEN $2::integer ELSE episode_number 
     description = CASE WHEN $5::boolean THEN $6::text ELSE description END,
     release_date = CASE WHEN $7::boolean THEN $8::date ELSE release_date END,
     runtime_minutes = CASE WHEN $9::boolean THEN $10::integer ELSE runtime_minutes END,
+    video_url = CASE WHEN $11::boolean THEN $12::text ELSE video_url END,
     archived_at = CASE
-        WHEN $11::boolean AND $12::boolean THEN COALESCE(archived_at, NOW())
-        WHEN $11::boolean THEN NULL
+        WHEN $13::boolean AND $14::boolean THEN COALESCE(archived_at, NOW())
+        WHEN $13::boolean THEN NULL
         ELSE archived_at
     END,
     updated_at = NOW()
-WHERE id = $13::uuid
+WHERE id = $15::uuid
 RETURNING
     id::text AS id,
     season_id::text AS season_id,
@@ -1244,6 +1264,7 @@ RETURNING
     description,
     release_date,
     runtime_minutes,
+    video_url,
     created_at,
     updated_at,
     archived_at
@@ -1260,6 +1281,8 @@ type UpdateCatalogEpisodeParams struct {
 	ReleaseDate       pgtype.Date `json:"release_date"`
 	RuntimeMinutesSet bool        `json:"runtime_minutes_set"`
 	RuntimeMinutes    pgtype.Int4 `json:"runtime_minutes"`
+	VideoUrlSet       bool        `json:"video_url_set"`
+	VideoUrl          pgtype.Text `json:"video_url"`
 	ArchivedSet       bool        `json:"archived_set"`
 	Archived          bool        `json:"archived"`
 	ID                pgtype.UUID `json:"id"`
@@ -1273,6 +1296,7 @@ type UpdateCatalogEpisodeRow struct {
 	Description    string             `json:"description"`
 	ReleaseDate    pgtype.Date        `json:"release_date"`
 	RuntimeMinutes pgtype.Int4        `json:"runtime_minutes"`
+	VideoUrl       pgtype.Text        `json:"video_url"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 	ArchivedAt     pgtype.Timestamptz `json:"archived_at"`
@@ -1290,6 +1314,8 @@ func (q *Queries) UpdateCatalogEpisode(ctx context.Context, arg UpdateCatalogEpi
 		arg.ReleaseDate,
 		arg.RuntimeMinutesSet,
 		arg.RuntimeMinutes,
+		arg.VideoUrlSet,
+		arg.VideoUrl,
 		arg.ArchivedSet,
 		arg.Archived,
 		arg.ID,
@@ -1303,6 +1329,7 @@ func (q *Queries) UpdateCatalogEpisode(ctx context.Context, arg UpdateCatalogEpi
 		&i.Description,
 		&i.ReleaseDate,
 		&i.RuntimeMinutes,
+		&i.VideoUrl,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.ArchivedAt,
@@ -1576,13 +1603,14 @@ SET title = CASE WHEN $1::boolean THEN $2::varchar ELSE title END,
     maturity_rating = CASE WHEN $9::boolean THEN $10::varchar ELSE maturity_rating END,
     poster_url = CASE WHEN $11::boolean THEN $12::text ELSE poster_url END,
     backdrop_url = CASE WHEN $13::boolean THEN $14::text ELSE backdrop_url END,
+    video_url = CASE WHEN $15::boolean THEN $16::text ELSE video_url END,
     archived_at = CASE
-        WHEN $15::boolean AND $16::boolean THEN COALESCE(archived_at, NOW())
-        WHEN $15::boolean THEN NULL
+        WHEN $17::boolean AND $18::boolean THEN COALESCE(archived_at, NOW())
+        WHEN $17::boolean THEN NULL
         ELSE archived_at
     END,
     updated_at = NOW()
-WHERE id = $17::uuid
+WHERE id = $19::uuid
 RETURNING
     id::text AS id,
     type,
@@ -1593,6 +1621,7 @@ RETURNING
     maturity_rating,
     poster_url,
     backdrop_url,
+    video_url,
     created_at,
     updated_at,
     archived_at
@@ -1613,6 +1642,8 @@ type UpdateCatalogTitleParams struct {
 	PosterUrl         pgtype.Text `json:"poster_url"`
 	BackdropUrlSet    bool        `json:"backdrop_url_set"`
 	BackdropUrl       pgtype.Text `json:"backdrop_url"`
+	VideoUrlSet       bool        `json:"video_url_set"`
+	VideoUrl          pgtype.Text `json:"video_url"`
 	ArchivedSet       bool        `json:"archived_set"`
 	Archived          bool        `json:"archived"`
 	ID                pgtype.UUID `json:"id"`
@@ -1628,6 +1659,7 @@ type UpdateCatalogTitleRow struct {
 	MaturityRating pgtype.Text        `json:"maturity_rating"`
 	PosterUrl      pgtype.Text        `json:"poster_url"`
 	BackdropUrl    pgtype.Text        `json:"backdrop_url"`
+	VideoUrl       pgtype.Text        `json:"video_url"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 	ArchivedAt     pgtype.Timestamptz `json:"archived_at"`
@@ -1649,6 +1681,8 @@ func (q *Queries) UpdateCatalogTitle(ctx context.Context, arg UpdateCatalogTitle
 		arg.PosterUrl,
 		arg.BackdropUrlSet,
 		arg.BackdropUrl,
+		arg.VideoUrlSet,
+		arg.VideoUrl,
 		arg.ArchivedSet,
 		arg.Archived,
 		arg.ID,
@@ -1664,6 +1698,7 @@ func (q *Queries) UpdateCatalogTitle(ctx context.Context, arg UpdateCatalogTitle
 		&i.MaturityRating,
 		&i.PosterUrl,
 		&i.BackdropUrl,
+		&i.VideoUrl,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.ArchivedAt,

@@ -80,6 +80,7 @@ type TitleResponse struct {
 	MaturityRating *string         `json:"maturity_rating,omitempty"`
 	PosterURL      *string         `json:"poster_url,omitempty"`
 	BackdropURL    *string         `json:"backdrop_url,omitempty"`
+	VideoURL       *string         `json:"video_url,omitempty"`
 	CreatedAt      time.Time       `json:"created_at"`
 	UpdatedAt      time.Time       `json:"updated_at"`
 	Archived       bool            `json:"archived"`
@@ -127,6 +128,7 @@ type EpisodeResponse struct {
 	Description    string    `json:"description"`
 	ReleaseDate    *string   `json:"release_date"`
 	RuntimeMinutes *int32    `json:"runtime_minutes,omitempty"`
+	VideoURL       *string   `json:"video_url,omitempty"`
 	CreatedAt      time.Time `json:"created_at"`
 	UpdatedAt      time.Time `json:"updated_at"`
 	Archived       bool      `json:"archived"`
@@ -320,6 +322,7 @@ func toTitleResponse(title domain.Title) TitleResponse {
 		MaturityRating: title.MaturityRating,
 		PosterURL:      title.PosterURL,
 		BackdropURL:    title.BackdropURL,
+		VideoURL:       title.VideoURL,
 		CreatedAt:      title.CreatedAt,
 		UpdatedAt:      title.UpdatedAt,
 		Archived:       title.Archived,
@@ -380,6 +383,7 @@ func toEpisodeResponse(episode domain.Episode) EpisodeResponse {
 		Description:    episode.Description,
 		ReleaseDate:    dateString(episode.ReleaseDate),
 		RuntimeMinutes: episode.RuntimeMinutes,
+		VideoURL:       episode.VideoURL,
 		CreatedAt:      episode.CreatedAt,
 		UpdatedAt:      episode.UpdatedAt,
 		Archived:       episode.Archived,

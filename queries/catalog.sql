@@ -64,6 +64,7 @@ SELECT
     maturity_rating,
     poster_url,
     backdrop_url,
+    video_url,
     created_at,
     updated_at
 FROM titles
@@ -80,6 +81,7 @@ SET title = CASE WHEN sqlc.arg(title_set)::boolean THEN sqlc.arg(title)::varchar
     maturity_rating = CASE WHEN sqlc.arg(maturity_rating_set)::boolean THEN sqlc.narg(maturity_rating)::varchar ELSE maturity_rating END,
     poster_url = CASE WHEN sqlc.arg(poster_url_set)::boolean THEN sqlc.narg(poster_url)::text ELSE poster_url END,
     backdrop_url = CASE WHEN sqlc.arg(backdrop_url_set)::boolean THEN sqlc.narg(backdrop_url)::text ELSE backdrop_url END,
+    video_url = CASE WHEN sqlc.arg(video_url_set)::boolean THEN sqlc.narg(video_url)::text ELSE video_url END,
     archived_at = CASE
         WHEN sqlc.arg(archived_set)::boolean AND sqlc.arg(archived)::boolean THEN COALESCE(archived_at, NOW())
         WHEN sqlc.arg(archived_set)::boolean THEN NULL
@@ -97,6 +99,7 @@ RETURNING
     maturity_rating,
     poster_url,
     backdrop_url,
+    video_url,
     created_at,
     updated_at,
     archived_at;
@@ -120,7 +123,8 @@ INSERT INTO titles (
     runtime_minutes,
     maturity_rating,
     poster_url,
-    backdrop_url
+    backdrop_url,
+    video_url
 )
 VALUES (
     sqlc.arg(content_type)::varchar,
@@ -130,7 +134,8 @@ VALUES (
     sqlc.narg(runtime_minutes)::integer,
     sqlc.narg(maturity_rating)::varchar,
     sqlc.narg(poster_url)::text,
-    sqlc.narg(backdrop_url)::text
+    sqlc.narg(backdrop_url)::text,
+    sqlc.narg(video_url)::text
 )
 RETURNING
     id::text AS id,
@@ -142,6 +147,7 @@ RETURNING
     maturity_rating,
     poster_url,
     backdrop_url,
+    video_url,
     created_at,
     updated_at;
 
@@ -223,14 +229,15 @@ RETURNING
     updated_at;
 
 -- name: CreateCatalogEpisode :one
-INSERT INTO episodes (season_id, episode_number, title, description, release_date, runtime_minutes)
+INSERT INTO episodes (season_id, episode_number, title, description, release_date, runtime_minutes, video_url)
 VALUES (
     sqlc.arg(season_id)::uuid,
     sqlc.arg(episode_number)::integer,
     sqlc.arg(title)::varchar,
     sqlc.arg(description)::text,
     sqlc.narg(release_date)::date,
-    sqlc.narg(runtime_minutes)::integer
+    sqlc.narg(runtime_minutes)::integer,
+    sqlc.narg(video_url)::text
 )
 RETURNING
     id::text AS id,
@@ -240,6 +247,7 @@ RETURNING
     description,
     release_date,
     runtime_minutes,
+    video_url,
     created_at,
     updated_at;
 
@@ -355,6 +363,7 @@ SELECT
     description,
     release_date,
     runtime_minutes,
+    video_url,
     created_at,
     updated_at
 FROM episodes
@@ -377,6 +386,7 @@ SET episode_number = CASE WHEN sqlc.arg(episode_number_set)::boolean THEN sqlc.a
     description = CASE WHEN sqlc.arg(description_set)::boolean THEN sqlc.arg(description)::text ELSE description END,
     release_date = CASE WHEN sqlc.arg(release_date_set)::boolean THEN sqlc.narg(release_date)::date ELSE release_date END,
     runtime_minutes = CASE WHEN sqlc.arg(runtime_minutes_set)::boolean THEN sqlc.narg(runtime_minutes)::integer ELSE runtime_minutes END,
+    video_url = CASE WHEN sqlc.arg(video_url_set)::boolean THEN sqlc.narg(video_url)::text ELSE video_url END,
     archived_at = CASE
         WHEN sqlc.arg(archived_set)::boolean AND sqlc.arg(archived)::boolean THEN COALESCE(archived_at, NOW())
         WHEN sqlc.arg(archived_set)::boolean THEN NULL
@@ -392,6 +402,7 @@ RETURNING
     description,
     release_date,
     runtime_minutes,
+    video_url,
     created_at,
     updated_at,
     archived_at;

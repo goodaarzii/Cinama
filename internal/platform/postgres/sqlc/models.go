@@ -37,6 +37,7 @@ type Episode struct {
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 	ArchivedAt     pgtype.Timestamptz `json:"archived_at"`
+	VideoUrl       pgtype.Text        `json:"video_url"`
 }
 
 type Genre struct {
@@ -112,6 +113,7 @@ type Title struct {
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 	ArchivedAt     pgtype.Timestamptz `json:"archived_at"`
+	VideoUrl       pgtype.Text        `json:"video_url"`
 }
 
 type TitleCast struct {

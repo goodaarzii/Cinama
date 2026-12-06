@@ -65,6 +65,7 @@ func (r *CatalogRepository) ListTitles(
 			row.MaturityRating,
 			row.PosterUrl,
 			row.BackdropUrl,
+			pgtype.Text{},
 			row.CreatedAt,
 			row.UpdatedAt,
 		))
@@ -100,6 +101,7 @@ func (r *CatalogRepository) GetTitleByID(
 		row.MaturityRating,
 		row.PosterUrl,
 		row.BackdropUrl,
+		row.VideoUrl,
 		row.CreatedAt,
 		row.UpdatedAt,
 	), nil
@@ -303,6 +305,7 @@ func (r *CatalogRepository) ListEpisodesBySeasonID(
 			Description:    row.Description,
 			ReleaseDate:    nullableDate(row.ReleaseDate),
 			RuntimeMinutes: nullableInt32FromPg(row.RuntimeMinutes),
+			VideoURL:       nullableString(row.VideoUrl),
 			CreatedAt:      row.CreatedAt.Time,
 			UpdatedAt:      row.UpdatedAt.Time,
 		})
@@ -347,6 +350,7 @@ func (r *CatalogRepository) CreateTitle(
 		MaturityRating: nullableText(input.MaturityRating),
 		PosterUrl:      nullableText(input.PosterURL),
 		BackdropUrl:    nullableText(input.BackdropURL),
+		VideoUrl:       nullableText(input.VideoURL),
 	})
 	if err != nil {
 		return domain.Title{}, mapCatalogWriteError(err)
@@ -397,6 +401,7 @@ func (r *CatalogRepository) CreateTitle(
 		row.MaturityRating,
 		row.PosterUrl,
 		row.BackdropUrl,
+		row.VideoUrl,
 		row.CreatedAt,
 		row.UpdatedAt,
 	)
@@ -496,6 +501,7 @@ func (r *CatalogRepository) CreateEpisode(
 		Description:    input.Description,
 		ReleaseDate:    nullableDateParam(input.ReleaseDate),
 		RuntimeMinutes: nullableInt32(input.RuntimeMinutes),
+		VideoUrl:       nullableText(input.VideoURL),
 	})
 	if err != nil {
 		return domain.Episode{}, mapCatalogWriteError(err)
@@ -508,6 +514,7 @@ func (r *CatalogRepository) CreateEpisode(
 		Description:    row.Description,
 		ReleaseDate:    nullableDate(row.ReleaseDate),
 		RuntimeMinutes: nullableInt32FromPg(row.RuntimeMinutes),
+		VideoURL:       nullableString(row.VideoUrl),
 		CreatedAt:      row.CreatedAt.Time,
 		UpdatedAt:      row.UpdatedAt.Time,
 	}, nil
@@ -574,6 +581,7 @@ func toDomainTitle(
 	maturityRating pgtype.Text,
 	posterURL pgtype.Text,
 	backdropURL pgtype.Text,
+	videoURL pgtype.Text,
 	createdAt pgtype.Timestamptz,
 	updatedAt pgtype.Timestamptz,
 ) domain.Title {
@@ -587,6 +595,7 @@ func toDomainTitle(
 		MaturityRating: nullableString(maturityRating),
 		PosterURL:      nullableString(posterURL),
 		BackdropURL:    nullableString(backdropURL),
+		VideoURL:       nullableString(videoURL),
 		CreatedAt:      createdAt.Time,
 		UpdatedAt:      updatedAt.Time,
 	}

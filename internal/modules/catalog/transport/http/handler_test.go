@@ -70,10 +70,12 @@ func (listSeasonsStub) Execute(context.Context, string) ([]domain.Season, error)
 	return nil, nil
 }
 
-type listEpisodesStub struct{}
+type listEpisodesStub struct {
+	episodes []domain.Episode
+}
 
-func (listEpisodesStub) Execute(context.Context, string) ([]domain.Episode, error) {
-	return nil, nil
+func (s listEpisodesStub) Execute(context.Context, string) ([]domain.Episode, error) {
+	return s.episodes, nil
 }
 
 type createTitleStub struct {
@@ -185,18 +187,69 @@ func TestGetTitleMapsMissingTitleToNotFound(t *testing.T) {
 	}
 }
 
+func TestGetTitleIncludesVideoURL(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	videoURL := "https://media.example.com/movie/master.m3u8"
+	router := gin.New()
+	RegisterRoutes(router.Group("/catalog"), newTestHandler(
+		&listTitlesStub{},
+		getTitleStub{title: domain.Title{ID: "title-1", VideoURL: &videoURL}},
+	))
+	request := httptest.NewRequest(http.MethodGet, "/catalog/titles/title-1", nil)
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+
+	var result TitleResponse
+	if response.Code != http.StatusOK || json.Unmarshal(response.Body.Bytes(), &result) != nil {
+		t.Fatalf("status = %d, body = %s", response.Code, response.Body.String())
+	}
+	if result.VideoURL == nil || *result.VideoURL != videoURL {
+		t.Fatalf("video_url = %v, want %q", result.VideoURL, videoURL)
+	}
+}
+
+func TestListEpisodesIncludesVideoURL(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	videoURL := "https://media.example.com/series/episode-1/master.m3u8"
+	episodes := listEpisodesStub{episodes: []domain.Episode{{ID: "episode-1", VideoURL: &videoURL}}}
+	handler := NewHandler(
+		&listTitlesStub{},
+		getTitleStub{},
+		listGenresStub{},
+		listPeopleStub{},
+		getPersonStub{},
+		listSeasonsStub{},
+		episodes,
+	)
+	router := gin.New()
+	RegisterRoutes(router.Group("/catalog"), handler)
+	request := httptest.NewRequest(http.MethodGet, "/catalog/seasons/season-1/episodes", nil)
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+
+	var result ListEpisodesResponse
+	if response.Code != http.StatusOK || json.Unmarshal(response.Body.Bytes(), &result) != nil {
+		t.Fatalf("status = %d, body = %s", response.Code, response.Body.String())
+	}
+	if len(result.Episodes) != 1 || result.Episodes[0].VideoURL == nil || *result.Episodes[0].VideoURL != videoURL {
+		t.Fatalf("episodes response = %+v, want episode with video URL %q", result.Episodes, videoURL)
+	}
+}
+
 func TestCreateTitleReturnsCreatedResource(t *testing.T) {
 	gin.SetMode(gin.TestMode)
+	videoURL := "https://media.example.com/movie/master.m3u8"
 	useCase := &createTitleStub{title: domain.Title{
 		ID:          "title-1",
 		Type:        domain.ContentTypeMovie,
 		Title:       "Arrival",
 		ReleaseDate: time.Date(2016, time.November, 11, 0, 0, 0, 0, time.UTC),
+		VideoURL:    &videoURL,
 	}}
 	router := gin.New()
 	RegisterAdminRoutes(router.Group("/admin/catalog"), newCreateTitleTestHandler(useCase))
 	request := httptest.NewRequest(http.MethodPost, "/admin/catalog/titles", strings.NewReader(
-		`{"type":"movie","title":"Arrival","release_date":"2016-11-11"}`,
+		`{"type":"movie","title":"Arrival","release_date":"2016-11-11","video_url":"https://media.example.com/movie/master.m3u8"}`,
 	))
 	request.Header.Set("Content-Type", "application/json")
 	response := httptest.NewRecorder()
@@ -205,8 +258,13 @@ func TestCreateTitleReturnsCreatedResource(t *testing.T) {
 	if response.Code != http.StatusCreated {
 		t.Fatalf("status = %d, want %d; body: %s", response.Code, http.StatusCreated, response.Body.String())
 	}
-	if useCase.calls != 1 || useCase.input.ReleaseDate.Format("2006-01-02") != "2016-11-11" {
+	if useCase.calls != 1 || useCase.input.ReleaseDate.Format("2006-01-02") != "2016-11-11" ||
+		useCase.input.VideoURL == nil || *useCase.input.VideoURL != videoURL {
 		t.Fatalf("create title input = %+v, calls = %d", useCase.input, useCase.calls)
+	}
+	var result TitleResponse
+	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil || result.VideoURL == nil || *result.VideoURL != videoURL {
+		t.Fatalf("created title response = %+v, error = %v", result, err)
 	}
 }
 

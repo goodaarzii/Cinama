@@ -120,6 +120,7 @@ type CreateTitleRequest struct {
 	MaturityRating *string             `json:"maturity_rating"`
 	PosterURL      *string             `json:"poster_url"`
 	BackdropURL    *string             `json:"backdrop_url"`
+	VideoURL       *string             `json:"video_url"`
 	GenreIDs       []string            `json:"genre_ids"`
 	Cast           []CreateCastRequest `json:"cast"`
 }
@@ -154,6 +155,7 @@ type CreateEpisodeRequest struct {
 	Description    string  `json:"description"`
 	ReleaseDate    *string `json:"release_date"`
 	RuntimeMinutes *int32  `json:"runtime_minutes"`
+	VideoURL       *string `json:"video_url"`
 }
 
 func (h *AdminHandler) CreateTitle(c *gin.Context) {
@@ -185,6 +187,7 @@ func (h *AdminHandler) CreateTitle(c *gin.Context) {
 		MaturityRating: request.MaturityRating,
 		PosterURL:      request.PosterURL,
 		BackdropURL:    request.BackdropURL,
+		VideoURL:       request.VideoURL,
 		GenreIDs:       request.GenreIDs,
 		Cast:           cast,
 	})
@@ -270,6 +273,7 @@ func (h *AdminHandler) CreateEpisode(c *gin.Context) {
 		Description:    request.Description,
 		ReleaseDate:    releaseDate,
 		RuntimeMinutes: request.RuntimeMinutes,
+		VideoURL:       request.VideoURL,
 	})
 	if err != nil {
 		writeCatalogError(c, err)

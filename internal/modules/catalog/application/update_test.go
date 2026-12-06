@@ -55,6 +55,7 @@ func TestUpdateTitleNormalizesPartialFieldsAndSupportsClear(t *testing.T) {
 	useCase := NewUpdateTitleUseCase(repository)
 	title := "  Arrival  "
 	posterURL := " https://example.com/poster.jpg "
+	videoURL := " https://example.com/movie/master.m3u8 "
 	genreIDs := []string{}
 	cast := []CreateCastInput{}
 	archived := false
@@ -62,6 +63,7 @@ func TestUpdateTitleNormalizesPartialFieldsAndSupportsClear(t *testing.T) {
 	_, err := useCase.Execute(context.Background(), "title-id", UpdateTitleInput{
 		Title:          PatchField[string]{Set: true, Value: &title},
 		PosterURL:      PatchField[string]{Set: true, Value: &posterURL},
+		VideoURL:       PatchField[string]{Set: true, Value: &videoURL},
 		MaturityRating: PatchField[string]{Set: true},
 		GenreIDs:       PatchField[[]string]{Set: true, Value: &genreIDs},
 		Cast:           PatchField[[]CreateCastInput]{Set: true, Value: &cast},
@@ -75,6 +77,9 @@ func TestUpdateTitleNormalizesPartialFieldsAndSupportsClear(t *testing.T) {
 	}
 	if repository.titleInput.PosterURL.Value == nil || *repository.titleInput.PosterURL.Value != "https://example.com/poster.jpg" {
 		t.Fatalf("normalized poster URL = %v", repository.titleInput.PosterURL.Value)
+	}
+	if repository.titleInput.VideoURL.Value == nil || *repository.titleInput.VideoURL.Value != "https://example.com/movie/master.m3u8" {
+		t.Fatalf("normalized video URL = %v", repository.titleInput.VideoURL.Value)
 	}
 	if !repository.titleInput.MaturityRating.Set || repository.titleInput.MaturityRating.Value != nil {
 		t.Fatalf("null maturity rating should request clearing: %+v", repository.titleInput.MaturityRating)
@@ -93,6 +98,7 @@ func TestUpdateTitleRejectsInvalidPatchBeforeRepository(t *testing.T) {
 	blank := "  "
 	duplicateIDs := []string{"genre-id", " genre-id "}
 	invalidURL := "file://poster.jpg"
+	invalidVideoURL := "file://movie.m3u8"
 	tests := []struct {
 		name  string
 		input UpdateTitleInput
@@ -101,6 +107,7 @@ func TestUpdateTitleRejectsInvalidPatchBeforeRepository(t *testing.T) {
 		{name: "blank title", input: UpdateTitleInput{Title: PatchField[string]{Set: true, Value: &blank}}},
 		{name: "duplicate genres", input: UpdateTitleInput{GenreIDs: PatchField[[]string]{Set: true, Value: &duplicateIDs}}},
 		{name: "invalid image URL", input: UpdateTitleInput{PosterURL: PatchField[string]{Set: true, Value: &invalidURL}}},
+		{name: "invalid video URL", input: UpdateTitleInput{VideoURL: PatchField[string]{Set: true, Value: &invalidVideoURL}}},
 		{name: "null genre list", input: UpdateTitleInput{GenreIDs: PatchField[[]string]{Set: true}}},
 		{name: "null archived state", input: UpdateTitleInput{Archived: PatchField[bool]{Set: true}}},
 	}
@@ -141,5 +148,20 @@ func TestUpdateEpisodeAllowsClearingNullableFields(t *testing.T) {
 	}
 	if repository.episodeCalls != 1 || repository.episodeInput.ReleaseDate.Value != nil || repository.episodeInput.RuntimeMinutes.Value != nil {
 		t.Fatalf("episode clear patch = %+v, calls = %d", repository.episodeInput, repository.episodeCalls)
+	}
+}
+
+func TestUpdateEpisodeNormalizesVideoURL(t *testing.T) {
+	repository := &catalogAdminStub{}
+	useCase := NewUpdateEpisodeUseCase(repository)
+	videoURL := " https://example.com/episode/master.m3u8 "
+
+	if _, err := useCase.Execute(context.Background(), "episode-id", UpdateEpisodeInput{
+		VideoURL: PatchField[string]{Set: true, Value: &videoURL},
+	}); err != nil {
+		t.Fatalf("UpdateEpisode returned an error: %v", err)
+	}
+	if repository.episodeInput.VideoURL.Value == nil || *repository.episodeInput.VideoURL.Value != "https://example.com/episode/master.m3u8" {
+		t.Fatalf("normalized episode video URL = %v", repository.episodeInput.VideoURL.Value)
 	}
 }

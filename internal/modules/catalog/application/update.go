@@ -22,6 +22,7 @@ type UpdateTitleInput struct {
 	MaturityRating PatchField[string]
 	PosterURL      PatchField[string]
 	BackdropURL    PatchField[string]
+	VideoURL       PatchField[string]
 	GenreIDs       PatchField[[]string]
 	Cast           PatchField[[]CreateCastInput]
 	Archived       PatchField[bool]
@@ -51,6 +52,7 @@ type UpdateEpisodeInput struct {
 	Description    PatchField[string]
 	ReleaseDate    PatchField[time.Time]
 	RuntimeMinutes PatchField[int32]
+	VideoURL       PatchField[string]
 	Archived       PatchField[bool]
 }
 
@@ -173,7 +175,7 @@ func NewUpdateEpisodeUseCase(catalog CatalogAdminWriter) *UpdateEpisodeUseCase {
 
 func (uc *UpdateEpisodeUseCase) Execute(ctx context.Context, id string, input UpdateEpisodeInput) (domain.Episode, error) {
 	if !input.EpisodeNumber.Set && !input.Title.Set && !input.Description.Set && !input.ReleaseDate.Set &&
-		!input.RuntimeMinutes.Set && !input.Archived.Set {
+		!input.RuntimeMinutes.Set && !input.VideoURL.Set && !input.Archived.Set {
 		return domain.Episode{}, domain.ErrInvalidInput
 	}
 	if input.EpisodeNumber.Set && (input.EpisodeNumber.Value == nil || *input.EpisodeNumber.Value < 1) {
@@ -196,6 +198,10 @@ func (uc *UpdateEpisodeUseCase) Execute(ctx context.Context, id string, input Up
 	}
 	if input.RuntimeMinutes.Set && !validRuntime(input.RuntimeMinutes.Value) {
 		return domain.Episode{}, domain.ErrInvalidInput
+	}
+	input.VideoURL, err = normalizeURLPatch(input.VideoURL)
+	if err != nil {
+		return domain.Episode{}, err
 	}
 	if err := validateArchivedPatch(input.Archived); err != nil {
 		return domain.Episode{}, err
@@ -255,7 +261,7 @@ func (uc *DeletePersonUseCase) Execute(ctx context.Context, id string) error {
 
 func normalizeTitlePatch(input UpdateTitleInput) (UpdateTitleInput, error) {
 	if !input.Title.Set && !input.Description.Set && !input.ReleaseDate.Set && !input.RuntimeMinutes.Set &&
-		!input.MaturityRating.Set && !input.PosterURL.Set && !input.BackdropURL.Set && !input.GenreIDs.Set &&
+		!input.MaturityRating.Set && !input.PosterURL.Set && !input.BackdropURL.Set && !input.VideoURL.Set && !input.GenreIDs.Set &&
 		!input.Cast.Set && !input.Archived.Set {
 		return UpdateTitleInput{}, domain.ErrInvalidInput
 	}
@@ -286,6 +292,10 @@ func normalizeTitlePatch(input UpdateTitleInput) (UpdateTitleInput, error) {
 		return UpdateTitleInput{}, err
 	}
 	input.BackdropURL, err = normalizeURLPatch(input.BackdropURL)
+	if err != nil {
+		return UpdateTitleInput{}, err
+	}
+	input.VideoURL, err = normalizeURLPatch(input.VideoURL)
 	if err != nil {
 		return UpdateTitleInput{}, err
 	}

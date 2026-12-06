@@ -10,14 +10,15 @@ import (
 )
 
 type createCatalogStub struct {
-	titleInput  CreateTitleInput
-	genreInput  CreateGenreInput
-	personInput CreatePersonInput
-	title       domain.Title
-	season      domain.Season
-	episode     domain.Episode
-	err         error
-	calls       int
+	titleInput   CreateTitleInput
+	genreInput   CreateGenreInput
+	personInput  CreatePersonInput
+	title        domain.Title
+	season       domain.Season
+	episode      domain.Episode
+	episodeInput CreateEpisodeInput
+	err          error
+	calls        int
 }
 
 func (s *createCatalogStub) CreateTitle(_ context.Context, input CreateTitleInput) (domain.Title, error) {
@@ -43,8 +44,9 @@ func (s *createCatalogStub) CreateSeason(context.Context, string, CreateSeasonIn
 	return s.season, s.err
 }
 
-func (s *createCatalogStub) CreateEpisode(context.Context, string, CreateEpisodeInput) (domain.Episode, error) {
+func (s *createCatalogStub) CreateEpisode(_ context.Context, _ string, input CreateEpisodeInput) (domain.Episode, error) {
 	s.calls++
+	s.episodeInput = input
 	return s.episode, s.err
 }
 
@@ -77,12 +79,14 @@ func TestCreateTitleNormalizesAndValidatesRelationships(t *testing.T) {
 	repository := &createCatalogStub{}
 	useCase := NewCreateTitleUseCase(repository)
 	posterURL := " https://example.com/poster.jpg "
+	videoURL := " https://example.com/movie/master.m3u8 "
 	rating := " PG-13 "
 	input := CreateTitleInput{
 		Type:           " MOVIE ",
 		Title:          "  Arrival  ",
 		ReleaseDate:    time.Date(2016, time.November, 11, 0, 0, 0, 0, time.UTC),
 		PosterURL:      &posterURL,
+		VideoURL:       &videoURL,
 		MaturityRating: &rating,
 		GenreIDs:       []string{"genre-id"},
 		Cast:           []CreateCastInput{{PersonID: "person-id", BillingOrder: 2}},
@@ -96,6 +100,9 @@ func TestCreateTitleNormalizesAndValidatesRelationships(t *testing.T) {
 	}
 	if repository.titleInput.PosterURL == nil || *repository.titleInput.PosterURL != "https://example.com/poster.jpg" {
 		t.Fatalf("normalized poster URL = %v", repository.titleInput.PosterURL)
+	}
+	if repository.titleInput.VideoURL == nil || *repository.titleInput.VideoURL != "https://example.com/movie/master.m3u8" {
+		t.Fatalf("normalized video URL = %v", repository.titleInput.VideoURL)
 	}
 	if repository.titleInput.Cast[0].Role != "cast" {
 		t.Fatalf("default cast role = %q, want cast", repository.titleInput.Cast[0].Role)
@@ -112,6 +119,8 @@ func TestCreateTitleRejectsInvalidInputBeforeRepository(t *testing.T) {
 		{name: "unsupported type", input: CreateTitleInput{Type: "documentary", Title: "Film", ReleaseDate: time.Now()}},
 		{name: "missing release date", input: CreateTitleInput{Type: domain.ContentTypeMovie, Title: "Film"}},
 		{name: "invalid URL", input: CreateTitleInput{Type: domain.ContentTypeMovie, Title: "Film", ReleaseDate: time.Now(), PosterURL: stringPointer("file://poster.jpg")}},
+		{name: "invalid video URL", input: CreateTitleInput{Type: domain.ContentTypeMovie, Title: "Film", ReleaseDate: time.Now(), VideoURL: stringPointer("file://movie.m3u8")}},
+		{name: "series cannot have a direct video URL", input: CreateTitleInput{Type: domain.ContentTypeSeries, Title: "Series", ReleaseDate: time.Now(), VideoURL: stringPointer("https://example.com/series.m3u8")}},
 		{name: "duplicate genres", input: CreateTitleInput{Type: domain.ContentTypeMovie, Title: "Film", ReleaseDate: time.Now(), GenreIDs: []string{"same", "same"}}},
 		{name: "negative runtime", input: CreateTitleInput{Type: domain.ContentTypeMovie, Title: "Film", ReleaseDate: time.Now(), RuntimeMinutes: intPointer(-1)}},
 	}
@@ -156,6 +165,27 @@ func TestCreateEpisodeRequiresSeriesParent(t *testing.T) {
 	}
 	if repository.calls != 0 {
 		t.Fatal("repository created an episode for a movie")
+	}
+}
+
+func TestCreateEpisodeNormalizesVideoURL(t *testing.T) {
+	repository := &createCatalogStub{}
+	seasons := seasonReaderStub{
+		season: domain.Season{TitleID: "series-id"},
+		title:  domain.Title{Type: domain.ContentTypeSeries},
+	}
+	useCase := NewCreateEpisodeUseCase(repository, seasons)
+	videoURL := " https://example.com/episode/master.m3u8 "
+
+	if _, err := useCase.Execute(context.Background(), "season-id", CreateEpisodeInput{
+		EpisodeNumber: 1,
+		Title:         "Pilot",
+		VideoURL:      &videoURL,
+	}); err != nil {
+		t.Fatalf("CreateEpisode returned an error: %v", err)
+	}
+	if repository.episodeInput.VideoURL == nil || *repository.episodeInput.VideoURL != "https://example.com/episode/master.m3u8" {
+		t.Fatalf("normalized episode video URL = %v", repository.episodeInput.VideoURL)
 	}
 }
 
