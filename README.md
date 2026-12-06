@@ -411,6 +411,20 @@ For each feature, follow this workflow:
 
 Complete one feature before starting another.
 
+### CI and PostgreSQL integration tests
+
+GitHub Actions runs Go formatting, tests, and vet; verifies SQLC output and queries; validates Goose migrations; and runs the migration chain up, down, and up again against PostgreSQL 16. The integration test exercises database-backed admin authorization and catalog creation, then checks profile ownership, subscription entitlement, and playback session start/stop.
+
+To run the PostgreSQL integration test locally, start the database and apply migrations first. The test uses uniquely named fixtures and removes them when it finishes; a dedicated test database is still recommended.
+
+```powershell
+$env:CINAMA_TEST_DATABASE_URL = 'postgres://cinama:cinama_dev_password@localhost:5433/cinama?sslmode=disable'
+task test:integration
+Remove-Item Env:CINAMA_TEST_DATABASE_URL
+```
+
+Without `CINAMA_TEST_DATABASE_URL`, the integration test is skipped when running `go test ./...`.
+
 ## 9. Current API Routes
 
 The OpenAPI 3.1 contract is in [`docs/openapi.yaml`](docs/openapi.yaml), and the running API serves an interactive Swagger UI at `http://localhost:8080/docs`; the raw contract is available at `http://localhost:8080/openapi.yaml`. Swagger UI lets you browse endpoints and try requests in a browser, separately from Postman. Its UI assets load from a CDN, so the browser needs internet access. For protected requests, click **Authorize** and enter your access token; the OpenAPI definition adds the `Bearer` scheme. The importable Postman collection is in [`docs/Cinama.postman_collection.json`](docs/Cinama.postman_collection.json). Import it into Postman and select your environment with `baseUrl = http://localhost:8080/api/v1`; the Login request saves the returned token to `{{token}}`.

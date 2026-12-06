@@ -110,6 +110,11 @@ tasks:
     cmds:
       - go test ./...
 
+  test:integration:
+    desc: Run PostgreSQL integration tests (set CINAMA_TEST_DATABASE_URL)
+    cmds:
+      - go test ./internal/integration -v
+
   app:vet:
     desc: Run Go static analysis
     cmds:
