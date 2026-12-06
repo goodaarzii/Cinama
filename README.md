@@ -425,6 +425,10 @@ Remove-Item Env:CINAMA_TEST_DATABASE_URL
 
 Without `CINAMA_TEST_DATABASE_URL`, the integration test is skipped when running `go test ./...`.
 
+### Catalog workbook import
+
+The workbook importer and its dry-run/apply instructions are documented in [`docs/CATALOG_IMPORT.md`](docs/CATALOG_IMPORT.md). It reads the Excel workbook directly, validates relationships, and imports the current Catalog data in a single transaction.
+
 ## 9. Current API Routes
 
 The OpenAPI 3.1 contract is in [`docs/openapi.yaml`](docs/openapi.yaml), and the running API serves an interactive Swagger UI at `http://localhost:8080/docs`; the raw contract is available at `http://localhost:8080/openapi.yaml`. Swagger UI lets you browse endpoints and try requests in a browser, separately from Postman. Its UI assets load from a CDN, so the browser needs internet access. For protected requests, click **Authorize** and enter your access token; the OpenAPI definition adds the `Bearer` scheme. The importable Postman collection is in [`docs/Cinama.postman_collection.json`](docs/Cinama.postman_collection.json). Import it into Postman and select your environment with `baseUrl = http://localhost:8080/api/v1`; the Login request saves the returned token to `{{token}}`.

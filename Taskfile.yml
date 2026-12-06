@@ -115,6 +115,11 @@ tasks:
     cmds:
       - go test ./internal/integration -v
 
+  catalog:import:
+    desc: Import catalog rows from an Excel workbook (defaults to a rolled-back dry run)
+    cmds:
+      - go run ./cmd/catalog-import {{.CLI_ARGS}}
+
   app:vet:
     desc: Run Go static analysis
     cmds:
