@@ -9,6 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 	identityhttp "github.com/goodaarzii/Cinama/internal/modules/identity/transport/http"
 	"github.com/goodaarzii/Cinama/internal/modules/library/domain"
+	"github.com/goodaarzii/Cinama/internal/transport/httpresponse"
 )
 
 type ListCollectionUseCase interface {
@@ -139,7 +140,11 @@ func (h *Handler) removeFromCollection(c *gin.Context, collection domain.Collect
 		writeDomainError(c, err)
 		return
 	}
-	c.Status(http.StatusNoContent)
+	message := "Favorite removed successfully."
+	if collection == domain.CollectionWatchlist {
+		message = "Watchlist item removed successfully."
+	}
+	c.JSON(http.StatusOK, httpresponse.SuccessResponse{Success: true, Message: message})
 }
 
 func toSavedTitleResponse(title domain.SavedTitle) SavedTitleResponse {

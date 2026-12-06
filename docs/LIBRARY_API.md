@@ -13,7 +13,7 @@ Favorites and Watchlist are independent lists for each viewing profile. Every ro
 | `POST` | `/api/v1/profiles/:profileId/watchlist` | Adds a title to the watchlist. |
 | `DELETE` | `/api/v1/profiles/:profileId/watchlist/:titleId` | Removes a title from the watchlist; repeating the request is safe. |
 
-The add request body is `{"title_id":"<catalog-title-id>"}`. New entries return `201 Created` with `{"title_id":"...","added":true}`; duplicate entries return `200 OK` with `added: false`. Successful list requests return `200 OK` with a `titles` array containing each title's ID, title, type, optional poster URL, and save time. Remove requests return `204 No Content`.
+The add request body is `{"title_id":"<catalog-title-id>"}`. New entries return `201 Created` with `{"title_id":"...","added":true}`; duplicate entries return `200 OK` with `added: false`. Successful list requests return `200 OK` with a `titles` array containing each title's ID, title, type, optional poster URL, and save time. Remove requests return `200 OK` with `{"success":true,"message":"..."}`; repeating a removal is safe.
 
 An invalid request returns `400`; a profile not owned by the authenticated account or an unknown/archived title returns `404`. The lists are separate, so adding a title to one never implicitly adds or removes it from the other.
 

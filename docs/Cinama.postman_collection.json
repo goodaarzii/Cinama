@@ -1,0 +1,203 @@
+{
+  "info": {
+    "name": "Cinama API",
+    "description": "Requests for the implemented Cinama API. Configure baseUrl and token in a Postman environment, then create resources before using requests that reference their IDs. The media.example.com URL is a placeholder; replace it with an authorized HLS URL if testing playback.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "serverUrl", "value": "http://localhost:8080" },
+    { "key": "baseUrl", "value": "http://localhost:8080/api/v1" },
+    { "key": "token", "value": "" },
+    { "key": "email", "value": "test@example.com" },
+    { "key": "password", "value": "CinemaPass123!" },
+    { "key": "newPassword", "value": "CinemaPass456!" },
+    { "key": "newEmail", "value": "updated-test@example.com" },
+    { "key": "profileId", "value": "" },
+    { "key": "genreId", "value": "" },
+    { "key": "personId", "value": "" },
+    { "key": "movieId", "value": "" },
+    { "key": "seriesId", "value": "" },
+    { "key": "seasonId", "value": "" },
+    { "key": "episodeId", "value": "" },
+    { "key": "imageId", "value": "" },
+    { "key": "playbackSessionId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Health and API info",
+      "item": [
+        { "name": "Liveness", "request": { "method": "GET", "url": "{{serverUrl}}/health/live" } },
+        { "name": "Readiness", "request": { "method": "GET", "url": "{{serverUrl}}/health/ready" } },
+        { "name": "API version", "request": { "method": "GET", "url": "{{baseUrl}}/" } }
+      ]
+    },
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "Register",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"email\":\"{{email}}\",\"password\":\"{{password}}\"}" },
+            "url": "{{baseUrl}}/auth/register"
+          }
+        },
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"email\":\"{{email}}\",\"password\":\"{{password}}\"}" },
+            "url": "{{baseUrl}}/auth/login"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["if (pm.response.code === 200) {", "  const token = pm.response.json().access_token;", "  pm.collectionVariables.set('token', token);", "  if (pm.environment.get('baseUrl')) {", "    pm.environment.set('token', token);", "  }", "}"] } }]
+        }
+      ]
+    },
+    {
+      "name": "Account (Bearer token)",
+      "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
+      "item": [
+        { "name": "Get my account", "request": { "method": "GET", "url": "{{baseUrl}}/auth/me" } },
+        {
+          "name": "Update my email",
+          "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"email\":\"{{newEmail}}\"}" }, "url": "{{baseUrl}}/auth/me" }
+        },
+        {
+          "name": "Change my password",
+          "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"current_password\":\"{{password}}\",\"new_password\":\"{{newPassword}}\"}" }, "url": "{{baseUrl}}/auth/me/passwords" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["if (pm.response.code === 200) {", "  pm.collectionVariables.set('password', pm.variables.get('newPassword'));", "  if (pm.environment.get('password')) {", "    pm.environment.set('password', pm.variables.get('newPassword'));", "  }", "}"] } }]
+        },
+        { "name": "Check admin role", "request": { "method": "GET", "url": "{{baseUrl}}/admin/me" } }
+      ]
+    },
+    {
+      "name": "Profiles (Bearer token)",
+      "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
+      "item": [
+        { "name": "List profiles", "request": { "method": "GET", "url": "{{baseUrl}}/profiles" } },
+        {
+          "name": "Create profile",
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"name\":\"Mother\"}" }, "url": "{{baseUrl}}/profiles" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["if (pm.response.code === 201) {", "  pm.collectionVariables.set('profileId', pm.response.json().id);", "}"] } }]
+        },
+        { "name": "Get profile", "request": { "method": "GET", "url": "{{baseUrl}}/profiles/{{profileId}}" } },
+        { "name": "Select profile", "request": { "method": "POST", "url": "{{baseUrl}}/profiles/{{profileId}}/select" } },
+        {
+          "name": "Rename profile",
+          "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"name\":\"Mom\"}" }, "url": "{{baseUrl}}/profiles/{{profileId}}" }
+        }
+      ]
+    },
+    {
+      "name": "Catalog administration (admin token required)",
+      "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
+      "item": [
+        {
+          "name": "Create genre",
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"name\":\"Science Fiction\",\"slug\":\"science-fiction-demo\"}" }, "url": "{{baseUrl}}/admin/catalog/genres" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["if (pm.response.code === 201) {", "  pm.collectionVariables.set('genreId', pm.response.json().id);", "}"] } }]
+        },
+        {
+          "name": "Create person",
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"name\":\"Example Actor\",\"biography\":\"A sample performer for API testing.\"}" }, "url": "{{baseUrl}}/admin/catalog/people" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["if (pm.response.code === 201) {", "  pm.collectionVariables.set('personId', pm.response.json().id);", "}"] } }]
+        },
+        {
+          "name": "Create movie",
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"type\":\"movie\",\"title\":\"Example Film\",\"description\":\"A sample movie for API testing.\",\"release_date\":\"2024-06-01\",\"runtime_minutes\":110,\"maturity_rating\":\"PG-13\",\"video_url\":\"https://media.example.com/movie/master.m3u8\",\"genre_ids\":[\"{{genreId}}\"],\"cast\":[{\"person_id\":\"{{personId}}\",\"role\":\"actor\",\"character_name\":\"Alex\",\"billing_order\":1}]}" }, "url": "{{baseUrl}}/admin/catalog/titles" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["if (pm.response.code === 201) {", "  pm.collectionVariables.set('movieId', pm.response.json().id);", "}"] } }]
+        },
+        {
+          "name": "Create series",
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"type\":\"series\",\"title\":\"Example Series\",\"description\":\"A sample series for API testing.\",\"release_date\":\"2024-06-01\"}" }, "url": "{{baseUrl}}/admin/catalog/titles" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["if (pm.response.code === 201) {", "  pm.collectionVariables.set('seriesId', pm.response.json().id);", "}"] } }]
+        },
+        {
+          "name": "Create season",
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"season_number\":1,\"name\":\"Season 1\",\"release_date\":\"2024-06-01\"}" }, "url": "{{baseUrl}}/admin/catalog/titles/{{seriesId}}/seasons" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["if (pm.response.code === 201) {", "  pm.collectionVariables.set('seasonId', pm.response.json().id);", "}"] } }]
+        },
+        {
+          "name": "Create episode",
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"episode_number\":1,\"title\":\"Pilot\",\"description\":\"The first episode.\",\"release_date\":\"2024-06-01\",\"runtime_minutes\":45}" }, "url": "{{baseUrl}}/admin/catalog/seasons/{{seasonId}}/episodes" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["if (pm.response.code === 201) {", "  pm.collectionVariables.set('episodeId', pm.response.json().id);", "}"] } }]
+        },
+        { "name": "Update genre", "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"name\":\"Updated Science Fiction\",\"slug\":\"updated-science-fiction-demo\"}" }, "url": "{{baseUrl}}/admin/catalog/genres/{{genreId}}" } },
+        { "name": "Update person", "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"name\":\"Updated Actor\"}" }, "url": "{{baseUrl}}/admin/catalog/people/{{personId}}" } },
+        { "name": "Update movie", "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"title\":\"Updated Example Film\"}" }, "url": "{{baseUrl}}/admin/catalog/titles/{{movieId}}" } },
+        { "name": "Update series", "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"title\":\"Updated Example Series\"}" }, "url": "{{baseUrl}}/admin/catalog/titles/{{seriesId}}" } },
+        { "name": "Update season", "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"name\":\"Updated Season 1\"}" }, "url": "{{baseUrl}}/admin/catalog/seasons/{{seasonId}}" } },
+        { "name": "Update episode", "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"title\":\"Updated Pilot\",\"release_date\":null}" }, "url": "{{baseUrl}}/admin/catalog/episodes/{{episodeId}}" } },
+        {
+          "name": "Add title poster metadata",
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"image_type\":\"poster\",\"url\":\"https://images.example.com/example-poster.jpg\",\"alt_text\":\"Example Film poster\",\"attribution\":\"Example creator\",\"source_url\":\"https://images.example.com/source\",\"license\":\"CC BY 4.0\",\"sort_order\":0,\"is_primary\":true}" }, "url": "{{baseUrl}}/admin/catalog/titles/{{movieId}}/images" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["if (pm.response.code === 201) {", "  pm.collectionVariables.set('imageId', pm.response.json().id);", "}"] } }]
+        },
+        { "name": "Update image metadata", "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"alt_text\":\"Updated poster description\",\"sort_order\":1}" }, "url": "{{baseUrl}}/admin/catalog/images/{{imageId}}" } }
+      ]
+    },
+    {
+      "name": "Public Catalog",
+      "item": [
+        { "name": "Browse titles", "request": { "method": "GET", "url": "{{baseUrl}}/catalog/titles?q=Example&type=movie&sort=title&order=asc&page=1&page_size=10" } },
+        { "name": "Get title details", "request": { "method": "GET", "url": "{{baseUrl}}/catalog/titles/{{movieId}}" } },
+        { "name": "List series seasons", "request": { "method": "GET", "url": "{{baseUrl}}/catalog/titles/{{seriesId}}/seasons" } },
+        { "name": "List season episodes", "request": { "method": "GET", "url": "{{baseUrl}}/catalog/seasons/{{seasonId}}/episodes" } },
+        { "name": "List genres", "request": { "method": "GET", "url": "{{baseUrl}}/catalog/genres" } },
+        { "name": "Search people", "request": { "method": "GET", "url": "{{baseUrl}}/catalog/people?q=Example&page=1&page_size=10" } },
+        { "name": "Get person details", "request": { "method": "GET", "url": "{{baseUrl}}/catalog/people/{{personId}}" } },
+        { "name": "List title images", "request": { "method": "GET", "url": "{{baseUrl}}/catalog/titles/{{movieId}}/images" } }
+      ]
+    },
+    {
+      "name": "Favorites and Watchlist (Bearer token)",
+      "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
+      "item": [
+        { "name": "List favorites", "request": { "method": "GET", "url": "{{baseUrl}}/profiles/{{profileId}}/favorites" } },
+        { "name": "Add favorite", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"title_id\":\"{{movieId}}\"}" }, "url": "{{baseUrl}}/profiles/{{profileId}}/favorites" } },
+        { "name": "Remove favorite", "request": { "method": "DELETE", "url": "{{baseUrl}}/profiles/{{profileId}}/favorites/{{movieId}}" } },
+        { "name": "List watchlist", "request": { "method": "GET", "url": "{{baseUrl}}/profiles/{{profileId}}/watchlist" } },
+        { "name": "Add to watchlist", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"title_id\":\"{{movieId}}\"}" }, "url": "{{baseUrl}}/profiles/{{profileId}}/watchlist" } },
+        { "name": "Remove from watchlist", "request": { "method": "DELETE", "url": "{{baseUrl}}/profiles/{{profileId}}/watchlist/{{movieId}}" } }
+      ]
+    },
+    {
+      "name": "Subscriptions",
+      "item": [
+        { "name": "List plans (public)", "request": { "method": "GET", "url": "{{baseUrl}}/subscriptions/plans" } },
+        { "name": "Subscribe to free plan", "request": { "method": "POST", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] }, "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"plan_code\":\"free\"}" }, "url": "{{baseUrl}}/subscriptions/subscribe" } },
+        { "name": "Get my subscription", "request": { "method": "GET", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] }, "url": "{{baseUrl}}/subscriptions/me" } }
+      ]
+    },
+    {
+      "name": "Playback (Bearer token)",
+      "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
+      "item": [
+        {
+          "name": "Start movie playback",
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"profile_id\":\"{{profileId}}\",\"content_type\":\"movie\",\"content_id\":\"{{movieId}}\"}" }, "url": "{{baseUrl}}/playback/sessions" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["if (pm.response.code === 201) {", "  pm.collectionVariables.set('playbackSessionId', pm.response.json().id);", "}"] } }]
+        },
+        { "name": "Stop playback session", "request": { "method": "DELETE", "url": "{{baseUrl}}/playback/sessions/{{playbackSessionId}}" } }
+      ]
+    },
+    {
+      "name": "Cleanup (optional, destructive)",
+      "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
+      "item": [
+        { "name": "Clear movie genre and cast links", "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"genre_ids\":[],\"cast\":[]}" }, "url": "{{baseUrl}}/admin/catalog/titles/{{movieId}}" } },
+        { "name": "Delete image metadata", "request": { "method": "DELETE", "url": "{{baseUrl}}/admin/catalog/images/{{imageId}}" } },
+        { "name": "Archive movie", "request": { "method": "DELETE", "url": "{{baseUrl}}/admin/catalog/titles/{{movieId}}" } },
+        { "name": "Archive series", "request": { "method": "DELETE", "url": "{{baseUrl}}/admin/catalog/titles/{{seriesId}}" } },
+        { "name": "Archive episode", "request": { "method": "DELETE", "url": "{{baseUrl}}/admin/catalog/episodes/{{episodeId}}" } },
+        { "name": "Archive season", "request": { "method": "DELETE", "url": "{{baseUrl}}/admin/catalog/seasons/{{seasonId}}" } },
+        { "name": "Delete genre", "request": { "method": "DELETE", "url": "{{baseUrl}}/admin/catalog/genres/{{genreId}}" } },
+        { "name": "Delete person", "request": { "method": "DELETE", "url": "{{baseUrl}}/admin/catalog/people/{{personId}}" } },
+        { "name": "Delete profile", "request": { "method": "DELETE", "url": "{{baseUrl}}/profiles/{{profileId}}" } },
+        { "name": "Cancel subscription", "request": { "method": "POST", "url": "{{baseUrl}}/subscriptions/cancel" } }
+      ]
+    }
+  ]
+}

@@ -9,6 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/goodaarzii/Cinama/internal/modules/identity/application"
 	"github.com/goodaarzii/Cinama/internal/modules/identity/domain"
+	"github.com/goodaarzii/Cinama/internal/transport/httpresponse"
 )
 
 type RegisterUseCase interface {
@@ -283,5 +284,8 @@ func (h *Handler) ChangePassword(c *gin.Context) {
 		return
 	}
 
-	c.Status(http.StatusNoContent)
+	c.JSON(http.StatusOK, httpresponse.SuccessResponse{
+		Success: true,
+		Message: "Password changed successfully.",
+	})
 }

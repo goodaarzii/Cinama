@@ -8,6 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/goodaarzii/Cinama/internal/modules/catalog/application"
 	"github.com/goodaarzii/Cinama/internal/modules/catalog/domain"
+	"github.com/goodaarzii/Cinama/internal/transport/httpresponse"
 )
 
 type ListCatalogImagesUseCase interface {
@@ -162,7 +163,10 @@ func (h *AdminImageHandler) DeleteImage(c *gin.Context) {
 		writeCatalogError(c, err)
 		return
 	}
-	c.Status(http.StatusNoContent)
+	c.JSON(http.StatusOK, httpresponse.SuccessResponse{
+		Success: true,
+		Message: "Image deleted successfully.",
+	})
 }
 
 func imageOwnerTypeFromRoute(value string) (domain.ImageOwnerType, bool) {

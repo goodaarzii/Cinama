@@ -25,6 +25,6 @@ curl --location --request DELETE '{{baseUrl}}/playback/sessions/{{playbackSessio
 --header 'Authorization: Bearer {{token}}'
 ```
 
-Stopping a session returns `204 No Content` and is safe to repeat by its owner. Missing, archived, or unlinked content returns `404`; a profile not owned by the account also returns `404`; an inactive or missing subscription returns `403`; malformed input returns `400`.
+Stopping a session returns `200 OK` with `{"success":true,"message":"Playback session stopped successfully."}` and is safe to repeat by its owner. Missing, archived, or unlinked content returns `404`; a profile not owned by the account also returns `404`; an inactive or missing subscription returns `403`; malformed input returns `400`.
 
 The API hides raw video URLs from public Catalog responses, but a public/static HLS URL can still be copied and shared after the authorized playback response. Enforcing stream-level access requires a media host/CDN that supports signed, expiring URLs or equivalent access control; this demo does not provide that protection.

@@ -9,6 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 	identityhttp "github.com/goodaarzii/Cinama/internal/modules/identity/transport/http"
 	"github.com/goodaarzii/Cinama/internal/modules/playback/domain"
+	"github.com/goodaarzii/Cinama/internal/transport/httpresponse"
 )
 
 type StartSessionUseCase interface {
@@ -79,7 +80,10 @@ func (h *Handler) StopSession(c *gin.Context) {
 		writeError(c, err)
 		return
 	}
-	c.Status(http.StatusNoContent)
+	c.JSON(http.StatusOK, httpresponse.SuccessResponse{
+		Success: true,
+		Message: "Playback session stopped successfully.",
+	})
 }
 
 func writeError(c *gin.Context, err error) {

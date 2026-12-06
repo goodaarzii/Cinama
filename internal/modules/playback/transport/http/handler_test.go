@@ -107,7 +107,10 @@ func TestStopSessionUsesAuthenticatedUser(t *testing.T) {
 	response := httptest.NewRecorder()
 	router.ServeHTTP(response, request)
 
-	if response.Code != http.StatusNoContent || stop.calls != 1 || stop.userID != "account-id" || stop.sessionID != "session-id" {
+	if response.Code != http.StatusOK || stop.calls != 1 || stop.userID != "account-id" || stop.sessionID != "session-id" {
 		t.Fatalf("status = %d, use case = %+v, body = %s", response.Code, stop, response.Body.String())
+	}
+	if !strings.Contains(response.Body.String(), `"success":true`) || !strings.Contains(response.Body.String(), `"message":"Playback session stopped successfully."`) {
+		t.Fatalf("stop response should confirm success: %s", response.Body.String())
 	}
 }

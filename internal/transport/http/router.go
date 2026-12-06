@@ -37,6 +37,7 @@ func NewRouter(
 
 	healthHandler := healthhttp.NewHandler(dbPinger)
 	healthhttp.RegisterRoutes(router.Group("/health"), healthHandler)
+	registerAPIDocs(router)
 
 	api := router.Group("/api/v1")
 

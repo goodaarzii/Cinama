@@ -81,7 +81,7 @@ Movies can have a `video_url` on the title. Series are containers, so assign a s
 
 For example, set a movie stream while creating it, or add/change/clear it later with `PATCH /admin/catalog/titles/{titleId}` using `{"video_url":"https://media.example.com/movie/master.m3u8"}` or `{"video_url":null}`. Set an episode stream through its create request above or `PATCH /admin/catalog/episodes/{episodeId}` with the same `video_url` field. Do not fetch a stream from Catalog details; use `POST /playback/sessions` as described in [Playback API](PLAYBACK_API.md).
 
-DELETE requests for titles, seasons, and episodes return `204 No Content` and archive the resource instead of removing its database row. Archived resources are hidden from public browsing; archiving a title also makes its seasons and episodes unavailable publicly without deleting them. Genre and person deletion is permanent and returns `409 Conflict` while any title still references that record, including archived titles.
+DELETE requests return `200 OK` with `{"success":true,"message":"..."}`. Titles, seasons, and episodes are archived instead of physically removed; their messages say “archived successfully.” Archived resources are hidden from public browsing; archiving a title also makes its seasons and episodes unavailable publicly without deleting them. Genre and person deletion is permanent and returns `409 Conflict` while any title still references that record, including archived titles.
 
 ## Images
 
@@ -132,7 +132,7 @@ curl --location --request PATCH '{{baseUrl}}/admin/catalog/images/{{imageId}}' -
 curl --location --request DELETE '{{baseUrl}}/admin/catalog/images/{{imageId}}' --header 'Authorization: Bearer {{token}}'
 ```
 
-Image creation returns `201`, updates return `200`, and deletion returns `204`. Updates only change included fields; use an empty string to clear a text metadata field and `null` to clear `source_url`. File uploads and object storage are intentionally not included yet.
+Image creation returns `201`, updates return `200`, and deletion returns `200 OK` with a success/message confirmation. Updates only change included fields; use an empty string to clear a text metadata field and `null` to clear `source_url`. File uploads and object storage are intentionally not included yet.
 
 Example update bodies (title, person, season/episode, and restore respectively):
 

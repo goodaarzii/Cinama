@@ -1,0 +1,1385 @@
+openapi: 3.1.0
+info:
+  title: Cinama API
+  version: 1.0.0
+  description: >-
+    API for identity, profiles, catalog browsing and administration, subscriptions,
+    profile collections, and authorized demo playback. Catalog reads are public;
+    account and admin routes are protected as indicated.
+servers:
+  - url: http://localhost:8080
+    description: Local development
+tags:
+  - name: Health
+  - name: Identity
+  - name: Profiles
+  - name: Catalog
+  - name: Catalog administration
+  - name: Favorites and Watchlist
+  - name: Subscriptions
+  - name: Playback
+paths:
+  /health/live:
+    get:
+      tags: [Health]
+      summary: Liveness probe
+      responses:
+        '200':
+          description: The API process is alive.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Liveness'
+  /health/ready:
+    get:
+      tags: [Health]
+      summary: Readiness and database probe
+      responses:
+        '200':
+          description: API and database are ready.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Readiness'
+        '503':
+          description: Database is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Readiness'
+  /api/v1/:
+    get:
+      tags: [Health]
+      summary: API version information
+      responses:
+        '200':
+          description: Service name and version.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  service: { type: string, example: cinama-api }
+                  version: { type: string, example: v1 }
+  /api/v1/auth/register:
+    post:
+      tags: [Identity]
+      summary: Register an account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Credentials'
+      responses:
+        '201':
+          description: Account created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user]
+                properties:
+                  user: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/auth/login:
+    post:
+      tags: [Identity]
+      summary: Log in and obtain an access token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Credentials'
+      responses:
+        '200':
+          description: Login succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/auth/me:
+    get:
+      tags: [Identity]
+      summary: Get the authenticated account
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Authenticated user.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    patch:
+      tags: [Identity]
+      summary: Update the authenticated account email
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+      responses:
+        '200':
+          description: Updated account.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/auth/me/passwords:
+    patch:
+      tags: [Identity]
+      summary: Change the authenticated account password
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password, new_password]
+              properties:
+                current_password: { type: string, format: password }
+                new_password: { type: string, format: password, minLength: 12, maxLength: 128 }
+      responses:
+        '200':
+          description: Password changed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuccessResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/admin/me:
+    get:
+      tags: [Identity]
+      summary: Get the authenticated admin account
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Admin account.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/v1/profiles:
+    get:
+      tags: [Profiles]
+      summary: List profiles owned by the account
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Owned profiles.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [profiles]
+                properties:
+                  profiles:
+                    type: array
+                    items: { $ref: '#/components/schemas/Profile' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Profiles]
+      summary: Create a profile
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, example: Mother }
+      responses:
+        '201':
+          description: Profile created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Profile' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/profiles/{profileId}:
+    parameters:
+      - $ref: '#/components/parameters/ProfileId'
+    get:
+      tags: [Profiles]
+      summary: Get an owned profile
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Profile details.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Profile' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Profiles]
+      summary: Rename an owned profile
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string }
+      responses:
+        '200':
+          description: Updated profile.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Profile' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Profiles]
+      summary: Delete an owned profile
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Profile deleted.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuccessResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/profiles/{profileId}/select:
+    parameters:
+      - $ref: '#/components/parameters/ProfileId'
+    post:
+      tags: [Profiles]
+      summary: Verify and return an owned profile for client-side selection
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Selected profile.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Profile' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/catalog/titles:
+    get:
+      tags: [Catalog]
+      summary: Search and browse titles
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: type, in: query, schema: { type: string, enum: [movie, series] } }
+        - { name: genre, in: query, schema: { type: string } }
+        - { name: year, in: query, schema: { type: integer, minimum: 1888, maximum: 2200 } }
+        - { name: sort, in: query, schema: { type: string, enum: [title, release_date], default: release_date } }
+        - { name: order, in: query, schema: { type: string, enum: [asc, desc], default: desc } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: page_size, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        '200':
+          description: Paginated title results.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [titles, pagination]
+                properties:
+                  titles: { type: array, items: { $ref: '#/components/schemas/Title' } }
+                  pagination: { $ref: '#/components/schemas/Pagination' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+  /api/v1/catalog/titles/{titleId}:
+    parameters:
+      - $ref: '#/components/parameters/TitleId'
+    get:
+      tags: [Catalog]
+      summary: Get title details
+      responses:
+        '200':
+          description: Title details; stream URLs are not returned here.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Title' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/catalog/titles/{titleId}/seasons:
+    parameters:
+      - $ref: '#/components/parameters/TitleId'
+    get:
+      tags: [Catalog]
+      summary: List seasons for a series
+      responses:
+        '200':
+          description: Seasons.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [seasons]
+                properties:
+                  seasons: { type: array, items: { $ref: '#/components/schemas/Season' } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/catalog/seasons/{seasonId}/episodes:
+    parameters:
+      - $ref: '#/components/parameters/SeasonId'
+    get:
+      tags: [Catalog]
+      summary: List episodes for a season
+      responses:
+        '200':
+          description: Episodes.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [episodes]
+                properties:
+                  episodes: { type: array, items: { $ref: '#/components/schemas/Episode' } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/catalog/genres:
+    get:
+      tags: [Catalog]
+      summary: List genres
+      responses:
+        '200':
+          description: Catalog genres.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [genres]
+                properties:
+                  genres: { type: array, items: { $ref: '#/components/schemas/Genre' } }
+  /api/v1/catalog/people:
+    get:
+      tags: [Catalog]
+      summary: Search and page people
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: page_size, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        '200':
+          description: Paginated people.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [people, pagination]
+                properties:
+                  people: { type: array, items: { $ref: '#/components/schemas/Person' } }
+                  pagination: { $ref: '#/components/schemas/Pagination' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+  /api/v1/catalog/people/{personId}:
+    parameters:
+      - $ref: '#/components/parameters/PersonId'
+    get:
+      tags: [Catalog]
+      summary: Get person details
+      responses:
+        '200':
+          description: Person details.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Person' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/catalog/{ownerType}/{ownerId}/images:
+    parameters:
+      - name: ownerType
+        in: path
+        required: true
+        schema: { type: string, enum: [titles, people, seasons, episodes] }
+      - name: ownerId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Catalog]
+      summary: List public image metadata for a catalog item
+      responses:
+        '200':
+          description: Image gallery (empty if no images exist).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [images]
+                properties:
+                  images: { type: array, items: { $ref: '#/components/schemas/CatalogImage' } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/admin/catalog/genres:
+    post:
+      tags: [Catalog administration]
+      summary: Create a genre
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, slug]
+              properties:
+                name: { type: string }
+                slug: { type: string }
+      responses:
+        '201':
+          description: Genre created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Genre' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/admin/catalog/genres/{genreId}:
+    parameters:
+      - $ref: '#/components/parameters/GenreId'
+    patch:
+      tags: [Catalog administration]
+      summary: Update a genre
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                slug: { type: string }
+      responses:
+        '200':
+          description: Updated genre.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Genre' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [Catalog administration]
+      summary: Delete an unreferenced genre
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Genre deleted permanently.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuccessResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/admin/catalog/people:
+    post:
+      tags: [Catalog administration]
+      summary: Create a person
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, biography]
+              properties:
+                name: { type: string }
+                biography: { type: string }
+      responses:
+        '201':
+          description: Person created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Person' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/v1/admin/catalog/people/{personId}:
+    parameters:
+      - $ref: '#/components/parameters/PersonId'
+    patch:
+      tags: [Catalog administration]
+      summary: Update a person
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                biography: { type: string }
+      responses:
+        '200':
+          description: Updated person.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Person' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Catalog administration]
+      summary: Delete an unreferenced person
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Person deleted permanently.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuccessResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/admin/catalog/titles:
+    post:
+      tags: [Catalog administration]
+      summary: Create a movie or series
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateTitleRequest' }
+      responses:
+        '201':
+          description: Title created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Title' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/admin/catalog/titles/{titleId}:
+    parameters:
+      - $ref: '#/components/parameters/TitleId'
+    patch:
+      tags: [Catalog administration]
+      summary: Partially update a title
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateTitleRequest' }
+      responses:
+        '200':
+          description: Updated title.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Title' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [Catalog administration]
+      summary: Archive a title
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Title archived.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuccessResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/admin/catalog/titles/{titleId}/seasons:
+    parameters:
+      - $ref: '#/components/parameters/TitleId'
+    post:
+      tags: [Catalog administration]
+      summary: Create a season for a series
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [season_number, name]
+              properties:
+                season_number: { type: integer }
+                name: { type: string }
+                release_date: { type: [string, 'null'], format: date }
+      responses:
+        '201':
+          description: Season created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Season' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/admin/catalog/seasons/{seasonId}:
+    parameters:
+      - $ref: '#/components/parameters/SeasonId'
+    patch:
+      tags: [Catalog administration]
+      summary: Partially update a season
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateSeasonRequest' }
+      responses:
+        '200':
+          description: Updated season.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Season' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Catalog administration]
+      summary: Archive a season
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Season archived.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuccessResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/admin/catalog/seasons/{seasonId}/episodes:
+    parameters:
+      - $ref: '#/components/parameters/SeasonId'
+    post:
+      tags: [Catalog administration]
+      summary: Create an episode in a season
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [episode_number, title, description]
+              properties:
+                episode_number: { type: integer }
+                title: { type: string }
+                description: { type: string }
+                release_date: { type: [string, 'null'], format: date }
+                runtime_minutes: { type: [integer, 'null'], minimum: 1 }
+                video_url: { type: [string, 'null'], format: uri }
+      responses:
+        '201':
+          description: Episode created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Episode' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/admin/catalog/episodes/{episodeId}:
+    parameters:
+      - $ref: '#/components/parameters/EpisodeId'
+    patch:
+      tags: [Catalog administration]
+      summary: Partially update an episode
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateEpisodeRequest' }
+      responses:
+        '200':
+          description: Updated episode.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Episode' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Catalog administration]
+      summary: Archive an episode
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Episode archived.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuccessResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/admin/catalog/{ownerType}/{ownerId}/images:
+    parameters:
+      - name: ownerType
+        in: path
+        required: true
+        schema: { type: string, enum: [titles, people, seasons, episodes] }
+      - name: ownerId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Catalog administration]
+      summary: Add image metadata to a catalog item
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [image_type, url]
+              properties:
+                image_type: { type: string }
+                url: { type: string, format: uri }
+                alt_text: { type: string }
+                attribution: { type: string }
+                source_url: { type: string, description: Optional source URL; an empty string is allowed. }
+                license: { type: string }
+                sort_order: { type: integer, default: 0 }
+                is_primary: { type: boolean, default: false }
+      responses:
+        '201':
+          description: Image metadata created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CatalogImage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/admin/catalog/images/{imageId}:
+    parameters:
+      - name: imageId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    patch:
+      tags: [Catalog administration]
+      summary: Update image metadata
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                url: { type: string, format: uri }
+                alt_text: { type: string }
+                attribution: { type: string }
+                source_url: { type: [string, 'null'], format: uri }
+                license: { type: string }
+                sort_order: { type: integer, minimum: 0 }
+                is_primary: { type: boolean }
+      responses:
+        '200':
+          description: Updated image metadata.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CatalogImage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [Catalog administration]
+      summary: Delete image metadata
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Image metadata deleted.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuccessResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/profiles/{profileId}/favorites:
+    parameters:
+      - $ref: '#/components/parameters/ProfileId'
+    get:
+      tags: [Favorites and Watchlist]
+      summary: List profile favorites
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Favorite titles.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SavedTitles' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Favorites and Watchlist]
+      summary: Add a favorite
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title_id]
+              properties:
+                title_id: { type: string, format: uuid }
+      responses:
+        '201':
+          description: Favorite added.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AddTitleResponse' }
+        '200':
+          description: Favorite was already present.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AddTitleResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/profiles/{profileId}/favorites/{titleId}:
+    parameters:
+      - $ref: '#/components/parameters/ProfileId'
+      - $ref: '#/components/parameters/TitleId'
+    delete:
+      tags: [Favorites and Watchlist]
+      summary: Remove a favorite (safe to repeat)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Favorite removed or already absent.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuccessResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/profiles/{profileId}/watchlist:
+    parameters:
+      - $ref: '#/components/parameters/ProfileId'
+    get:
+      tags: [Favorites and Watchlist]
+      summary: List profile watchlist
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Watchlist titles.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SavedTitles' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Favorites and Watchlist]
+      summary: Add a title to the watchlist
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title_id]
+              properties:
+                title_id: { type: string, format: uuid }
+      responses:
+        '201':
+          description: Title added.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AddTitleResponse' }
+        '200':
+          description: Title was already present.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AddTitleResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/profiles/{profileId}/watchlist/{titleId}:
+    parameters:
+      - $ref: '#/components/parameters/ProfileId'
+      - $ref: '#/components/parameters/TitleId'
+    delete:
+      tags: [Favorites and Watchlist]
+      summary: Remove a watchlist entry (safe to repeat)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Entry removed or already absent.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuccessResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/subscriptions/plans:
+    get:
+      tags: [Subscriptions]
+      summary: List available plans
+      responses:
+        '200':
+          description: Subscription plans.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [plans]
+                properties:
+                  plans: { type: array, items: { $ref: '#/components/schemas/Plan' } }
+  /api/v1/subscriptions/me:
+    get:
+      tags: [Subscriptions]
+      summary: Get the authenticated account subscription
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Current subscription and playback entitlement.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CurrentSubscription' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/subscriptions/subscribe:
+    post:
+      tags: [Subscriptions]
+      summary: Activate a plan for the authenticated account
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [plan_code]
+              properties:
+                plan_code: { type: string, example: free }
+      responses:
+        '201':
+          description: Subscription activated.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [subscription]
+                properties:
+                  subscription: { $ref: '#/components/schemas/Subscription' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/subscriptions/cancel:
+    post:
+      tags: [Subscriptions]
+      summary: Cancel the active subscription immediately
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Cancelled subscription.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [subscription]
+                properties:
+                  subscription: { $ref: '#/components/schemas/Subscription' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/playback/sessions:
+    post:
+      tags: [Playback]
+      summary: Authorize and start playback
+      description: Requires an owned profile, active subscription, and active movie or episode with a stream URL. A returned public stream URL can still be shared.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [profile_id, content_type, content_id]
+              properties:
+                profile_id: { type: string, format: uuid }
+                content_type: { type: string, enum: [movie, episode] }
+                content_id: { type: string, format: uuid }
+      responses:
+        '201':
+          description: Playback session started.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlaybackSession' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/playback/sessions/{sessionId}:
+    parameters:
+      - name: sessionId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    delete:
+      tags: [Playback]
+      summary: Stop a playback session (safe to repeat)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Session stopped.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuccessResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    ProfileId:
+      name: profileId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    TitleId:
+      name: titleId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    GenreId:
+      name: genreId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    PersonId:
+      name: personId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    SeasonId:
+      name: seasonId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    EpisodeId:
+      name: episodeId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+  responses:
+    BadRequest:
+      description: Invalid request.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthorized:
+      description: Authentication is missing or invalid.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: The authenticated account is not permitted to perform this operation or lacks playback access.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: The requested resource does not exist or is not owned by the account.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Conflict:
+      description: The request conflicts with current state or a uniqueness constraint.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string, example: invalid request body }
+    SuccessResponse:
+      type: object
+      required: [success, message]
+      properties:
+        success: { type: boolean, const: true }
+        message: { type: string, example: Profile deleted successfully. }
+    Liveness:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, const: ok }
+    Readiness:
+      type: object
+      required: [status, database]
+      properties:
+        status: { type: string, enum: [ok, not_ready] }
+        database: { type: string, enum: [connected, unavailable] }
+    Credentials:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, format: password, minLength: 12, maxLength: 128 }
+    User:
+      type: object
+      required: [id, email, role, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        role: { type: string, enum: [user, admin] }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    LoginResponse:
+      type: object
+      required: [access_token, token_type, expires_at, user]
+      properties:
+        access_token: { type: string }
+        token_type: { type: string, const: Bearer }
+        expires_at: { type: string, format: date-time }
+        user: { $ref: '#/components/schemas/User' }
+    Profile:
+      type: object
+      required: [id, name, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    Pagination:
+      type: object
+      required: [page, page_size, total_count, total_pages]
+      properties:
+        page: { type: integer }
+        page_size: { type: integer }
+        total_count: { type: integer }
+        total_pages: { type: integer }
+    Genre:
+      type: object
+      required: [id, name, slug]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        slug: { type: string }
+    CastMember:
+      type: object
+      required: [person_id, name, role, billing_order]
+      properties:
+        person_id: { type: string, format: uuid }
+        name: { type: string }
+        role: { type: string }
+        character_name: { type: [string, 'null'] }
+        billing_order: { type: integer }
+    Person:
+      type: object
+      required: [id, name, biography]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        biography: { type: string }
+        profile_image_url: { type: string, format: uri }
+    Title:
+      type: object
+      required: [id, type, title, description, release_date, created_at, updated_at, archived]
+      properties:
+        id: { type: string, format: uuid }
+        type: { type: string, enum: [movie, series] }
+        title: { type: string }
+        description: { type: string }
+        release_date: { type: string, format: date }
+        runtime_minutes: { type: integer }
+        maturity_rating: { type: string }
+        poster_url: { type: string, format: uri }
+        backdrop_url: { type: string, format: uri }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        archived: { type: boolean }
+        genres: { type: array, items: { $ref: '#/components/schemas/Genre' } }
+        cast: { type: array, items: { $ref: '#/components/schemas/CastMember' } }
+    Season:
+      type: object
+      required: [id, title_id, season_number, name, release_date, created_at, updated_at, archived]
+      properties:
+        id: { type: string, format: uuid }
+        title_id: { type: string, format: uuid }
+        season_number: { type: integer }
+        name: { type: string }
+        release_date: { type: [string, 'null'], format: date }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        archived: { type: boolean }
+    Episode:
+      type: object
+      required: [id, season_id, episode_number, title, description, release_date, created_at, updated_at, archived]
+      properties:
+        id: { type: string, format: uuid }
+        season_id: { type: string, format: uuid }
+        episode_number: { type: integer }
+        title: { type: string }
+        description: { type: string }
+        release_date: { type: [string, 'null'], format: date }
+        runtime_minutes: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        archived: { type: boolean }
+    CatalogImage:
+      type: object
+      required: [id, owner_type, owner_id, image_type, url, alt_text, attribution, source_url, license, sort_order, is_primary, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        owner_type: { type: string, enum: [titles, people, seasons, episodes] }
+        owner_id: { type: string, format: uuid }
+        image_type: { type: string }
+        url: { type: string, format: uri }
+        alt_text: { type: string }
+        attribution: { type: string }
+        source_url: { type: string, description: Empty when no source URL is recorded. }
+        license: { type: string }
+        sort_order: { type: integer }
+        is_primary: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    CreateTitleRequest:
+      type: object
+      required: [type, title, description, release_date]
+      properties:
+        type: { type: string, enum: [movie, series] }
+        title: { type: string }
+        description: { type: string }
+        release_date: { type: string, format: date }
+        runtime_minutes: { type: [integer, 'null'] }
+        maturity_rating: { type: [string, 'null'] }
+        video_url: { type: [string, 'null'], format: uri, description: Movies only; series streams belong to episodes. }
+        genre_ids: { type: array, items: { type: string, format: uuid } }
+        cast:
+          type: array
+          items:
+            type: object
+            required: [person_id, role]
+            properties:
+              person_id: { type: string, format: uuid }
+              role: { type: string }
+              character_name: { type: [string, 'null'] }
+              billing_order: { type: integer }
+    UpdateTitleRequest:
+      type: object
+      description: Only supplied properties change; nullable scalar values may be set to null to clear them. Empty genre_ids or cast arrays clear those relationships.
+      properties:
+        title: { type: string }
+        description: { type: string }
+        release_date: { type: [string, 'null'], format: date }
+        runtime_minutes: { type: [integer, 'null'] }
+        maturity_rating: { type: [string, 'null'] }
+        video_url: { type: [string, 'null'], format: uri }
+        genre_ids: { type: array, items: { type: string, format: uuid } }
+        cast: { type: array, items: { type: object } }
+        archived: { type: boolean }
+    UpdateSeasonRequest:
+      type: object
+      properties:
+        season_number: { type: integer }
+        name: { type: string }
+        release_date: { type: [string, 'null'], format: date }
+        archived: { type: boolean }
+    UpdateEpisodeRequest:
+      type: object
+      properties:
+        episode_number: { type: integer }
+        title: { type: string }
+        description: { type: string }
+        release_date: { type: [string, 'null'], format: date }
+        runtime_minutes: { type: [integer, 'null'] }
+        video_url: { type: [string, 'null'], format: uri }
+        archived: { type: boolean }
+    SavedTitles:
+      type: object
+      required: [titles]
+      properties:
+        titles:
+          type: array
+          items:
+            type: object
+            required: [id, title, type, saved_at]
+            properties:
+              id: { type: string, format: uuid }
+              title: { type: string }
+              type: { type: string, enum: [movie, series] }
+              poster_url: { type: string, format: uri }
+              saved_at: { type: string, format: date-time }
+    AddTitleResponse:
+      type: object
+      required: [title_id, added]
+      properties:
+        title_id: { type: string, format: uuid }
+        added: { type: boolean }
+    Plan:
+      type: object
+      required: [id, code, name, description, duration_days, is_free, can_play, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        description: { type: string }
+        duration_days: { type: integer }
+        is_free: { type: boolean }
+        can_play: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    Subscription:
+      type: object
+      required: [id, plan, status, starts_at, ends_at, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        plan: { $ref: '#/components/schemas/Plan' }
+        status: { type: string }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+        cancelled_at: { type: [string, 'null'], format: date-time }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    CurrentSubscription:
+      type: object
+      required: [subscription, has_playback_access]
+      properties:
+        subscription: { oneOf: [{ $ref: '#/components/schemas/Subscription' }, { type: 'null' }] }
+        has_playback_access: { type: boolean }
+    PlaybackSession:
+      type: object
+      required: [id, profile_id, content_type, content_id, stream_url, started_at]
+      properties:
+        id: { type: string, format: uuid }
+        profile_id: { type: string, format: uuid }
+        content_type: { type: string, enum: [movie, episode] }
+        content_id: { type: string, format: uuid }
+        stream_url: { type: string, format: uri }
+        started_at: { type: string, format: date-time }

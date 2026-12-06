@@ -8,6 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/goodaarzii/Cinama/internal/modules/catalog/application"
+	"github.com/goodaarzii/Cinama/internal/transport/httpresponse"
 )
 
 type patchField[T any] struct {
@@ -201,31 +202,31 @@ func (h *AdminHandler) UpdateEpisode(c *gin.Context) {
 }
 
 func (h *AdminHandler) DeleteTitle(c *gin.Context) {
-	deleteCatalogResource(c, h.deleteTitle, c.Param("titleID"))
+	deleteCatalogResource(c, h.deleteTitle, c.Param("titleID"), "Title archived successfully.")
 }
 
 func (h *AdminHandler) DeleteGenre(c *gin.Context) {
-	deleteCatalogResource(c, h.deleteGenre, c.Param("genreID"))
+	deleteCatalogResource(c, h.deleteGenre, c.Param("genreID"), "Genre deleted successfully.")
 }
 
 func (h *AdminHandler) DeletePerson(c *gin.Context) {
-	deleteCatalogResource(c, h.deletePerson, c.Param("personID"))
+	deleteCatalogResource(c, h.deletePerson, c.Param("personID"), "Person deleted successfully.")
 }
 
 func (h *AdminHandler) DeleteSeason(c *gin.Context) {
-	deleteCatalogResource(c, h.deleteSeason, c.Param("seasonID"))
+	deleteCatalogResource(c, h.deleteSeason, c.Param("seasonID"), "Season archived successfully.")
 }
 
 func (h *AdminHandler) DeleteEpisode(c *gin.Context) {
-	deleteCatalogResource(c, h.deleteEpisode, c.Param("episodeID"))
+	deleteCatalogResource(c, h.deleteEpisode, c.Param("episodeID"), "Episode archived successfully.")
 }
 
-func deleteCatalogResource(c *gin.Context, useCase DeleteResourceUseCase, id string) {
+func deleteCatalogResource(c *gin.Context, useCase DeleteResourceUseCase, id, message string) {
 	if err := useCase.Execute(c.Request.Context(), id); err != nil {
 		writeCatalogError(c, err)
 		return
 	}
-	c.Status(http.StatusNoContent)
+	c.JSON(http.StatusOK, httpresponse.SuccessResponse{Success: true, Message: message})
 }
 
 func parsePatchDate(field patchField[string]) (application.PatchField[time.Time], error) {

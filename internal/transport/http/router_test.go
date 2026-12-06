@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -27,6 +28,31 @@ func (routerTestRoleReader) GetRoleByID(_ context.Context, userID string) (domai
 		return "", domain.ErrUserNotFound
 	}
 	return domain.RoleUser, nil
+}
+
+func TestAPIDocumentationEndpoints(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	router := NewRouter(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, routerTestTokenVerifier{}, routerTestRoleReader{})
+
+	docsResponse := httptest.NewRecorder()
+	router.ServeHTTP(docsResponse, httptest.NewRequest(http.MethodGet, "/docs", nil))
+	if docsResponse.Code != http.StatusOK || !strings.Contains(docsResponse.Header().Get("Content-Type"), "text/html") {
+		t.Fatalf("GET /docs status/content-type = %d/%q", docsResponse.Code, docsResponse.Header().Get("Content-Type"))
+	}
+	if !strings.Contains(docsResponse.Body.String(), "SwaggerUIBundle") || !strings.Contains(docsResponse.Body.String(), "/openapi.yaml") {
+		t.Fatalf("GET /docs did not provide the Swagger UI page: %s", docsResponse.Body.String())
+	}
+
+	specResponse := httptest.NewRecorder()
+	router.ServeHTTP(specResponse, httptest.NewRequest(http.MethodGet, "/openapi.yaml", nil))
+	if specResponse.Code != http.StatusOK || !strings.Contains(specResponse.Header().Get("Content-Type"), "application/yaml") {
+		t.Fatalf("GET /openapi.yaml status/content-type = %d/%q", specResponse.Code, specResponse.Header().Get("Content-Type"))
+	}
+	for _, expected := range []string{"openapi: 3.1.0", "/api/v1/auth/login", "/api/v1/playback/sessions"} {
+		if !strings.Contains(specResponse.Body.String(), expected) {
+			t.Errorf("OpenAPI document is missing %q", expected)
+		}
+	}
 }
 
 func TestAdminCatalogWritesRequireAdminAuthentication(t *testing.T) {

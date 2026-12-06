@@ -367,7 +367,7 @@ Playback sessions are authenticated, verify profile ownership and active subscri
 - API tests.
 - Structured logging.
 - Error handling.
-- OpenAPI documentation.
+- OpenAPI documentation and Postman collection.
 - GitHub Actions.
 
 ### Phase 12 — Deployment
@@ -411,101 +411,24 @@ For each feature, follow this workflow:
 
 Complete one feature before starting another.
 
-## 9. Initial API Modules
+## 9. Current API Routes
 
-### Authentication
+The OpenAPI 3.1 contract is in [`docs/openapi.yaml`](docs/openapi.yaml), and the running API serves an interactive Swagger UI at `http://localhost:8080/docs`; the raw contract is available at `http://localhost:8080/openapi.yaml`. Swagger UI lets you browse endpoints and try requests in a browser, separately from Postman. Its UI assets load from a CDN, so the browser needs internet access. For protected requests, click **Authorize** and enter your access token; the OpenAPI definition adds the `Bearer` scheme. The importable Postman collection is in [`docs/Cinama.postman_collection.json`](docs/Cinama.postman_collection.json). Import it into Postman and select your environment with `baseUrl = http://localhost:8080/api/v1`; the Login request saves the returned token to `{{token}}`.
 
-POST /api/v1/auth/register
+| Area | Routes | Access |
+| --- | --- | --- |
+| Health | `GET /health/live`, `GET /health/ready` | Public |
+| API info | `GET /api/v1/` | Public |
+| Identity | `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `PATCH /auth/me`, `PATCH /auth/me/passwords` | Register/login public; remaining routes require JWT |
+| Admin identity | `GET /admin/me` | JWT + admin role |
+| Profiles | `GET /profiles`, `POST /profiles`, `GET /profiles/{profileId}`, `POST /profiles/{profileId}/select`, `PATCH /profiles/{profileId}`, `DELETE /profiles/{profileId}` | JWT |
+| Public Catalog | `GET /catalog/titles`, `GET /catalog/titles/{titleId}`, `GET /catalog/titles/{titleId}/seasons`, `GET /catalog/seasons/{seasonId}/episodes`, `GET /catalog/genres`, `GET /catalog/people`, `GET /catalog/people/{personId}`, `GET /catalog/{ownerType}/{ownerId}/images` | Public |
+| Catalog administration | Create, update, and delete genres, people, titles, seasons, episodes, and image records under `/admin/catalog/...` | JWT + admin role |
+| Favorites and Watchlist | `GET/POST /profiles/{profileId}/favorites`, `DELETE /profiles/{profileId}/favorites/{titleId}`, `GET/POST /profiles/{profileId}/watchlist`, `DELETE /profiles/{profileId}/watchlist/{titleId}` | JWT |
+| Subscriptions | `GET /subscriptions/plans`, `GET /subscriptions/me`, `POST /subscriptions/subscribe`, `POST /subscriptions/cancel` | Plans public; remaining routes require JWT |
+| Playback | `POST /playback/sessions`, `DELETE /playback/sessions/{sessionId}` | JWT |
 
-POST /api/v1/auth/login
-
-POST /api/v1/auth/refresh
-
-POST /api/v1/auth/logout
-
-GET /api/v1/auth/me
-
-### Profiles
-
-GET /api/v1/profiles
-
-POST /api/v1/profiles
-
-GET /api/v1/profiles/:id
-
-PATCH /api/v1/profiles/:id
-
-DELETE /api/v1/profiles/:id
-
-### Catalog
-
-GET /api/v1/catalog
-
-GET /api/v1/catalog/:id
-
-GET /api/v1/catalog/movies
-
-GET /api/v1/catalog/series
-
-GET /api/v1/catalog/genres
-
-GET /api/v1/catalog/search
-
-GET /api/v1/catalog/:id/seasons
-
-GET /api/v1/catalog/seasons/:id/episodes
-
-### Subscriptions
-
-GET /api/v1/subscriptions/plans
-
-GET /api/v1/subscriptions/me
-
-POST /api/v1/subscriptions/subscribe
-
-POST /api/v1/subscriptions/cancel
-
-### Favorites and Watchlist
-
-GET /api/v1/profiles/:profileId/favorites
-
-POST /api/v1/profiles/:profileId/favorites
-
-DELETE /api/v1/profiles/:profileId/favorites/:titleId
-
-GET /api/v1/profiles/:profileId/watchlist
-
-POST /api/v1/profiles/:profileId/watchlist
-
-DELETE /api/v1/profiles/:profileId/watchlist/:titleId
-
-### Progress
-
-GET /api/v1/progress
-
-PUT /api/v1/progress/:id
-
-### Playback
-
-POST /api/v1/playback/sessions
-
-GET /api/v1/playback/sessions/:id
-
-PATCH /api/v1/playback/sessions/:id/progress
-
-POST /api/v1/playback/sessions/:id/stop
-
-### Admin
-
-POST /api/v1/admin/titles
-
-PATCH /api/v1/admin/titles/:id
-
-DELETE /api/v1/admin/titles/:id
-
-POST /api/v1/admin/media/upload
-
-GET /api/v1/admin/media/jobs/:id
+Successful create operations return `201` with the created resource; reads and updates return `200` with their resource or list representation. Successful delete, password-change, collection-removal, and playback-stop operations return `200` with `{"success":true,"message":"..."}`. Errors use `{"error":"..."}` with an appropriate HTTP status. Standalone Watch Progress, refresh/logout, media uploads, and streaming processing are not implemented.
 
 ## 10. Initial Starting Point
 

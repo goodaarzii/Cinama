@@ -93,7 +93,7 @@ func TestUpdateTitleRejectsMalformedPatchBody(t *testing.T) {
 	}
 }
 
-func TestDeleteTitleReturnsNoContent(t *testing.T) {
+func TestDeleteTitleReturnsClearArchiveConfirmation(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	useCase := &deleteResourceHandlerStub{}
 	router := gin.New()
@@ -102,7 +102,10 @@ func TestDeleteTitleReturnsNoContent(t *testing.T) {
 	response := httptest.NewRecorder()
 	router.ServeHTTP(response, request)
 
-	if response.Code != http.StatusNoContent || useCase.calls != 1 || useCase.id != "title-1" {
+	if response.Code != http.StatusOK || useCase.calls != 1 || useCase.id != "title-1" {
 		t.Fatalf("status = %d, id = %q, calls = %d, body = %q", response.Code, useCase.id, useCase.calls, response.Body.String())
+	}
+	if !strings.Contains(response.Body.String(), `"success":true`) || !strings.Contains(response.Body.String(), `"message":"Title archived successfully."`) {
+		t.Fatalf("delete response should explain the archive: %s", response.Body.String())
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 	identityhttp "github.com/goodaarzii/Cinama/internal/modules/identity/transport/http"
 	"github.com/goodaarzii/Cinama/internal/modules/profiles/domain"
+	"github.com/goodaarzii/Cinama/internal/transport/httpresponse"
 )
 
 type CreateProfileUseCase interface {
@@ -180,7 +181,10 @@ func (h *Handler) Delete(c *gin.Context) {
 		return
 	}
 
-	c.Status(http.StatusNoContent)
+	c.JSON(http.StatusOK, httpresponse.SuccessResponse{
+		Success: true,
+		Message: "Profile deleted successfully.",
+	})
 }
 
 func (h *Handler) getOwnedProfile(c *gin.Context) (domain.Profile, bool) {
