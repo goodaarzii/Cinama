@@ -7,6 +7,7 @@ import (
 	healthhttp "github.com/goodaarzii/Cinama/internal/modules/health/transport/http"
 	identityhttp "github.com/goodaarzii/Cinama/internal/modules/identity/transport/http"
 	libraryhttp "github.com/goodaarzii/Cinama/internal/modules/library/transport/http"
+	playbackhttp "github.com/goodaarzii/Cinama/internal/modules/playback/transport/http"
 	profileshttp "github.com/goodaarzii/Cinama/internal/modules/profiles/transport/http"
 	subscriptionhttp "github.com/goodaarzii/Cinama/internal/modules/subscription/transport/http"
 )
@@ -21,6 +22,7 @@ func NewRouter(
 	profilesHandler *profileshttp.Handler,
 	libraryHandler *libraryhttp.Handler,
 	subscriptionHandler *subscriptionhttp.Handler,
+	playbackHandler *playbackhttp.Handler,
 	catalogHandler *cataloghttp.Handler,
 	catalogAdminHandler *cataloghttp.AdminHandler,
 	catalogImageHandler *cataloghttp.ImageHandler,
@@ -63,6 +65,10 @@ func NewRouter(
 
 	subscriptions := api.Group("/subscriptions")
 	subscriptionhttp.RegisterRoutes(subscriptions, subscriptionHandler, tokenVerifier)
+
+	playback := api.Group("/playback")
+	playback.Use(identityhttp.AuthMiddleware(tokenVerifier))
+	playbackhttp.RegisterRoutes(playback, playbackHandler)
 
 	catalog := api.Group("/catalog")
 	cataloghttp.RegisterRoutes(catalog, catalogHandler)

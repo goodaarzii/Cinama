@@ -252,7 +252,6 @@ Cinama is a VOD platform where users can:
 - Browse seasons and episodes.
 - Subscribe to a plan.
 - Maintain a watchlist.
-- Continue watching from previous progress.
 - Start and stop playback sessions.
 - Access media according to subscription entitlement.
 
@@ -338,20 +337,16 @@ Subscriptions currently use a seeded 30-day free plan and do not connect to a pa
 
 Favorites and Watchlist are profile-scoped, protected by JWT authentication, and only include active catalog titles. See [Favorites and Watchlist API](docs/LIBRARY_API.md) for routes and Postman examples.
 
-### Phase 8 — Watch Progress
-- Save playback progress.
-- Continue watching.
-- Mark completed.
-- Resume playback.
-
-### Phase 9 — Playback
+### Phase 8 — Playback
 - Create playback session.
 - Check subscription entitlement.
 - Validate content availability.
 - Return playback information.
 - Stop session.
 
-### Phase 10 — Media Processing
+Playback sessions are authenticated, verify profile ownership and active subscription entitlement, and return the movie/episode stream URL. Raw stream URLs are omitted from public Catalog responses; static public media links remain shareable after they are returned. See [Playback API](docs/PLAYBACK_API.md) for request examples and limitations. Standalone Watch Progress is intentionally deferred.
+
+### Phase 9 — Media Processing
 - MinIO integration.
 - Upload media.
 - FFmpeg integration.
@@ -359,14 +354,14 @@ Favorites and Watchlist are profile-scoped, protected by JWT authentication, and
 - Store media metadata.
 - Track processing status.
 
-### Phase 11 — Background Jobs
+### Phase 10 — Background Jobs
 - Redis.
 - Asynq.
 - Media processing jobs.
 - Retry policies.
 - Scheduled jobs.
 
-### Phase 12 — Production Readiness
+### Phase 11 — Production Readiness
 - Unit tests.
 - Integration tests.
 - API tests.
@@ -375,7 +370,7 @@ Favorites and Watchlist are profile-scoped, protected by JWT authentication, and
 - OpenAPI documentation.
 - GitHub Actions.
 
-### Phase 13 — Deployment
+### Phase 12 — Deployment
 - Docker images.
 - Docker Compose.
 - Kubernetes.
@@ -384,7 +379,7 @@ Favorites and Watchlist are profile-scoped, protected by JWT authentication, and
 - Resource limits.
 - Deployment configuration.
 
-### Phase 14 — Observability
+### Phase 13 — Observability
 - Prometheus.
 - Grafana.
 - OpenTelemetry.
