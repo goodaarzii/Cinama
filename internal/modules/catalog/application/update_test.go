@@ -54,7 +54,6 @@ func TestUpdateTitleNormalizesPartialFieldsAndSupportsClear(t *testing.T) {
 	repository := &catalogAdminStub{}
 	useCase := NewUpdateTitleUseCase(repository)
 	title := "  Arrival  "
-	posterURL := " https://example.com/poster.jpg "
 	videoURL := " https://example.com/movie/master.m3u8 "
 	genreIDs := []string{}
 	cast := []CreateCastInput{}
@@ -62,7 +61,6 @@ func TestUpdateTitleNormalizesPartialFieldsAndSupportsClear(t *testing.T) {
 
 	_, err := useCase.Execute(context.Background(), "title-id", UpdateTitleInput{
 		Title:          PatchField[string]{Set: true, Value: &title},
-		PosterURL:      PatchField[string]{Set: true, Value: &posterURL},
 		VideoURL:       PatchField[string]{Set: true, Value: &videoURL},
 		MaturityRating: PatchField[string]{Set: true},
 		GenreIDs:       PatchField[[]string]{Set: true, Value: &genreIDs},
@@ -74,9 +72,6 @@ func TestUpdateTitleNormalizesPartialFieldsAndSupportsClear(t *testing.T) {
 	}
 	if repository.titleCalls != 1 || repository.titleInput.Title.Value == nil || *repository.titleInput.Title.Value != "Arrival" {
 		t.Fatalf("normalized title input = %+v, calls = %d", repository.titleInput, repository.titleCalls)
-	}
-	if repository.titleInput.PosterURL.Value == nil || *repository.titleInput.PosterURL.Value != "https://example.com/poster.jpg" {
-		t.Fatalf("normalized poster URL = %v", repository.titleInput.PosterURL.Value)
 	}
 	if repository.titleInput.VideoURL.Value == nil || *repository.titleInput.VideoURL.Value != "https://example.com/movie/master.m3u8" {
 		t.Fatalf("normalized video URL = %v", repository.titleInput.VideoURL.Value)
@@ -97,7 +92,6 @@ func TestUpdateTitleRejectsInvalidPatchBeforeRepository(t *testing.T) {
 	useCase := NewUpdateTitleUseCase(repository)
 	blank := "  "
 	duplicateIDs := []string{"genre-id", " genre-id "}
-	invalidURL := "file://poster.jpg"
 	invalidVideoURL := "file://movie.m3u8"
 	tests := []struct {
 		name  string
@@ -106,7 +100,6 @@ func TestUpdateTitleRejectsInvalidPatchBeforeRepository(t *testing.T) {
 		{name: "empty patch"},
 		{name: "blank title", input: UpdateTitleInput{Title: PatchField[string]{Set: true, Value: &blank}}},
 		{name: "duplicate genres", input: UpdateTitleInput{GenreIDs: PatchField[[]string]{Set: true, Value: &duplicateIDs}}},
-		{name: "invalid image URL", input: UpdateTitleInput{PosterURL: PatchField[string]{Set: true, Value: &invalidURL}}},
 		{name: "invalid video URL", input: UpdateTitleInput{VideoURL: PatchField[string]{Set: true, Value: &invalidVideoURL}}},
 		{name: "null genre list", input: UpdateTitleInput{GenreIDs: PatchField[[]string]{Set: true}}},
 		{name: "null archived state", input: UpdateTitleInput{Archived: PatchField[bool]{Set: true}}},
@@ -124,16 +117,14 @@ func TestUpdateTitleRejectsInvalidPatchBeforeRepository(t *testing.T) {
 	}
 }
 
-func TestUpdatePersonAllowsClearingImageURL(t *testing.T) {
+func TestUpdatePersonRejectsEmptyPatch(t *testing.T) {
 	repository := &catalogAdminStub{}
 	useCase := NewUpdatePersonUseCase(repository)
-	if _, err := useCase.Execute(context.Background(), "person-id", UpdatePersonInput{
-		ProfileImageURL: PatchField[string]{Set: true},
-	}); err != nil {
-		t.Fatalf("UpdatePerson returned an error: %v", err)
+	if _, err := useCase.Execute(context.Background(), "person-id", UpdatePersonInput{}); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("UpdatePerson error = %v, want %v", err, domain.ErrInvalidInput)
 	}
-	if repository.personCalls != 1 || !repository.personInput.ProfileImageURL.Set || repository.personInput.ProfileImageURL.Value != nil {
-		t.Fatalf("profile image clear patch = %+v, calls = %d", repository.personInput.ProfileImageURL, repository.personCalls)
+	if repository.personCalls != 0 {
+		t.Fatalf("repository calls = %d, want zero for empty patch", repository.personCalls)
 	}
 }
 

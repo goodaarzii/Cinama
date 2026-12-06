@@ -7,14 +7,13 @@ VALUES
 ON CONFLICT (slug) DO UPDATE
 SET name = EXCLUDED.name;
 
-INSERT INTO people (id, name, biography, profile_image_url)
+INSERT INTO people (id, name, biography)
 VALUES
-    ('cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'Sample Actor', 'A demo cast member for local API testing.', NULL),
-    ('dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'Sample Director', 'A demo director for local API testing.', NULL)
+    ('cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'Sample Actor', 'A demo cast member for local API testing.'),
+    ('dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'Sample Director', 'A demo director for local API testing.')
 ON CONFLICT (id) DO UPDATE
 SET name = EXCLUDED.name,
     biography = EXCLUDED.biography,
-    profile_image_url = EXCLUDED.profile_image_url,
     updated_at = NOW();
 
 INSERT INTO titles (

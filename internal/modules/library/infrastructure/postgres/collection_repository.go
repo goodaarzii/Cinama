@@ -182,9 +182,9 @@ func parseUUID(id string) (pgtype.UUID, error) {
 	return parsedID, nil
 }
 
-func textPointer(value pgtype.Text) *string {
-	if !value.Valid {
+func textPointer(value string) *string {
+	if value == "" {
 		return nil
 	}
-	return &value.String
+	return &value
 }

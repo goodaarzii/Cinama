@@ -187,7 +187,7 @@ func TestGetTitleMapsMissingTitleToNotFound(t *testing.T) {
 	}
 }
 
-func TestGetTitleIncludesVideoURL(t *testing.T) {
+func TestGetTitleDoesNotExposeVideoURL(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	videoURL := "https://media.example.com/movie/master.m3u8"
 	router := gin.New()
@@ -199,16 +199,38 @@ func TestGetTitleIncludesVideoURL(t *testing.T) {
 	response := httptest.NewRecorder()
 	router.ServeHTTP(response, request)
 
+	var result map[string]any
+	if response.Code != http.StatusOK || json.Unmarshal(response.Body.Bytes(), &result) != nil {
+		t.Fatalf("status = %d, body = %s", response.Code, response.Body.String())
+	}
+	if _, exists := result["video_url"]; exists {
+		t.Fatalf("public title response exposed video_url: %s", response.Body.String())
+	}
+}
+
+func TestGetTitleReturnsCanonicalPrimaryImageURLs(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	posterURL := "https://images.example/poster.jpg"
+	backdropURL := "https://images.example/backdrop.jpg"
+	router := gin.New()
+	RegisterRoutes(router.Group("/catalog"), newTestHandler(
+		&listTitlesStub{},
+		getTitleStub{title: domain.Title{ID: "title-1", PosterURL: &posterURL, BackdropURL: &backdropURL}},
+	))
+	request := httptest.NewRequest(http.MethodGet, "/catalog/titles/title-1", nil)
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+
 	var result TitleResponse
 	if response.Code != http.StatusOK || json.Unmarshal(response.Body.Bytes(), &result) != nil {
 		t.Fatalf("status = %d, body = %s", response.Code, response.Body.String())
 	}
-	if result.VideoURL == nil || *result.VideoURL != videoURL {
-		t.Fatalf("video_url = %v, want %q", result.VideoURL, videoURL)
+	if result.PosterURL == nil || *result.PosterURL != posterURL || result.BackdropURL == nil || *result.BackdropURL != backdropURL {
+		t.Fatalf("primary image URL response = %+v", result)
 	}
 }
 
-func TestListEpisodesIncludesVideoURL(t *testing.T) {
+func TestListEpisodesDoesNotExposeVideoURL(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	videoURL := "https://media.example.com/series/episode-1/master.m3u8"
 	episodes := listEpisodesStub{episodes: []domain.Episode{{ID: "episode-1", VideoURL: &videoURL}}}
@@ -227,12 +249,16 @@ func TestListEpisodesIncludesVideoURL(t *testing.T) {
 	response := httptest.NewRecorder()
 	router.ServeHTTP(response, request)
 
-	var result ListEpisodesResponse
+	var result map[string]any
 	if response.Code != http.StatusOK || json.Unmarshal(response.Body.Bytes(), &result) != nil {
 		t.Fatalf("status = %d, body = %s", response.Code, response.Body.String())
 	}
-	if len(result.Episodes) != 1 || result.Episodes[0].VideoURL == nil || *result.Episodes[0].VideoURL != videoURL {
-		t.Fatalf("episodes response = %+v, want episode with video URL %q", result.Episodes, videoURL)
+	items, ok := result["episodes"].([]any)
+	if !ok || len(items) != 1 {
+		t.Fatalf("unexpected episodes response: %+v", result)
+	}
+	if _, exists := items[0].(map[string]any)["video_url"]; exists {
+		t.Fatalf("public episode response exposed video_url: %s", response.Body.String())
 	}
 }
 
@@ -263,8 +289,11 @@ func TestCreateTitleReturnsCreatedResource(t *testing.T) {
 		t.Fatalf("create title input = %+v, calls = %d", useCase.input, useCase.calls)
 	}
 	var result TitleResponse
-	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil || result.VideoURL == nil || *result.VideoURL != videoURL {
+	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil || result.ID != "title-1" {
 		t.Fatalf("created title response = %+v, error = %v", result, err)
+	}
+	if strings.Contains(response.Body.String(), "video_url") {
+		t.Fatalf("catalog response exposed video_url: %s", response.Body.String())
 	}
 }
 

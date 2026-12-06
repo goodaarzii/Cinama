@@ -20,8 +20,6 @@ type UpdateTitleInput struct {
 	ReleaseDate    PatchField[time.Time]
 	RuntimeMinutes PatchField[int32]
 	MaturityRating PatchField[string]
-	PosterURL      PatchField[string]
-	BackdropURL    PatchField[string]
 	VideoURL       PatchField[string]
 	GenreIDs       PatchField[[]string]
 	Cast           PatchField[[]CreateCastInput]
@@ -34,9 +32,8 @@ type UpdateGenreInput struct {
 }
 
 type UpdatePersonInput struct {
-	Name            PatchField[string]
-	Biography       PatchField[string]
-	ProfileImageURL PatchField[string]
+	Name      PatchField[string]
+	Biography PatchField[string]
 }
 
 type UpdateSeasonInput struct {
@@ -118,7 +115,7 @@ func NewUpdatePersonUseCase(catalog CatalogAdminWriter) *UpdatePersonUseCase {
 }
 
 func (uc *UpdatePersonUseCase) Execute(ctx context.Context, id string, input UpdatePersonInput) (domain.Person, error) {
-	if !input.Name.Set && !input.Biography.Set && !input.ProfileImageURL.Set {
+	if !input.Name.Set && !input.Biography.Set {
 		return domain.Person{}, domain.ErrInvalidInput
 	}
 	var err error
@@ -132,10 +129,6 @@ func (uc *UpdatePersonUseCase) Execute(ctx context.Context, id string, input Upd
 		}
 		biography := strings.TrimSpace(*input.Biography.Value)
 		input.Biography.Value = &biography
-	}
-	input.ProfileImageURL, err = normalizeURLPatch(input.ProfileImageURL)
-	if err != nil {
-		return domain.Person{}, err
 	}
 	return uc.catalog.UpdatePerson(ctx, id, input)
 }
@@ -261,7 +254,7 @@ func (uc *DeletePersonUseCase) Execute(ctx context.Context, id string) error {
 
 func normalizeTitlePatch(input UpdateTitleInput) (UpdateTitleInput, error) {
 	if !input.Title.Set && !input.Description.Set && !input.ReleaseDate.Set && !input.RuntimeMinutes.Set &&
-		!input.MaturityRating.Set && !input.PosterURL.Set && !input.BackdropURL.Set && !input.VideoURL.Set && !input.GenreIDs.Set &&
+		!input.MaturityRating.Set && !input.VideoURL.Set && !input.GenreIDs.Set &&
 		!input.Cast.Set && !input.Archived.Set {
 		return UpdateTitleInput{}, domain.ErrInvalidInput
 	}
@@ -284,14 +277,6 @@ func normalizeTitlePatch(input UpdateTitleInput) (UpdateTitleInput, error) {
 		return UpdateTitleInput{}, domain.ErrInvalidInput
 	}
 	input.MaturityRating, err = normalizeOptionalPatchText(input.MaturityRating, 20)
-	if err != nil {
-		return UpdateTitleInput{}, err
-	}
-	input.PosterURL, err = normalizeURLPatch(input.PosterURL)
-	if err != nil {
-		return UpdateTitleInput{}, err
-	}
-	input.BackdropURL, err = normalizeURLPatch(input.BackdropURL)
 	if err != nil {
 		return UpdateTitleInput{}, err
 	}

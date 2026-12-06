@@ -23,6 +23,9 @@ import (
 	libraryapplication "github.com/goodaarzii/Cinama/internal/modules/library/application"
 	librarypostgres "github.com/goodaarzii/Cinama/internal/modules/library/infrastructure/postgres"
 	libraryhttp "github.com/goodaarzii/Cinama/internal/modules/library/transport/http"
+	playbackapplication "github.com/goodaarzii/Cinama/internal/modules/playback/application"
+	playbackpostgres "github.com/goodaarzii/Cinama/internal/modules/playback/infrastructure/postgres"
+	playbackhttp "github.com/goodaarzii/Cinama/internal/modules/playback/transport/http"
 	profilesapplication "github.com/goodaarzii/Cinama/internal/modules/profiles/application"
 	profilespostgres "github.com/goodaarzii/Cinama/internal/modules/profiles/infrastructure/postgres"
 	profileshttp "github.com/goodaarzii/Cinama/internal/modules/profiles/transport/http"
@@ -100,6 +103,7 @@ func run() error {
 	collectionRepository := librarypostgres.NewCollectionRepository(queries)
 	subscriptionRepository := subscriptionpostgres.NewSubscriptionRepository(pool, queries)
 	catalogRepository := catalogpostgres.NewCatalogRepository(pool, queries)
+	playbackRepository := playbackpostgres.NewPlaybackRepository(queries)
 
 	// -----------------------------------------
 	// 5. Password hashing
@@ -159,6 +163,14 @@ func run() error {
 		subscriptionapplication.NewSubscribeUseCase(subscriptionRepository),
 		subscriptionapplication.NewCancelSubscriptionUseCase(subscriptionRepository),
 	)
+	playbackHandler := playbackhttp.NewHandler(
+		playbackapplication.NewStartSessionUseCase(
+			playbackpostgres.NewProfileOwnershipAdapter(profileRepository),
+			subscriptionapplication.NewCheckPlaybackEntitlementUseCase(subscriptionRepository),
+			playbackRepository,
+		),
+		playbackapplication.NewStopSessionUseCase(playbackRepository),
+	)
 	catalogHandler := cataloghttp.NewHandler(
 		catalogapplication.NewListTitlesUseCase(catalogRepository),
 		catalogapplication.NewGetTitleUseCase(catalogRepository),
@@ -204,6 +216,7 @@ func run() error {
 		profilesHandler,
 		libraryHandler,
 		subscriptionHandler,
+		playbackHandler,
 		catalogHandler,
 		catalogAdminHandler,
 		catalogImageHandler,

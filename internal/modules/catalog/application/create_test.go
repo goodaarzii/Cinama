@@ -78,14 +78,12 @@ func (s seasonReaderStub) GetTitleByID(context.Context, string) (domain.Title, e
 func TestCreateTitleNormalizesAndValidatesRelationships(t *testing.T) {
 	repository := &createCatalogStub{}
 	useCase := NewCreateTitleUseCase(repository)
-	posterURL := " https://example.com/poster.jpg "
 	videoURL := " https://example.com/movie/master.m3u8 "
 	rating := " PG-13 "
 	input := CreateTitleInput{
 		Type:           " MOVIE ",
 		Title:          "  Arrival  ",
 		ReleaseDate:    time.Date(2016, time.November, 11, 0, 0, 0, 0, time.UTC),
-		PosterURL:      &posterURL,
 		VideoURL:       &videoURL,
 		MaturityRating: &rating,
 		GenreIDs:       []string{"genre-id"},
@@ -97,9 +95,6 @@ func TestCreateTitleNormalizesAndValidatesRelationships(t *testing.T) {
 	}
 	if repository.calls != 1 || repository.titleInput.Type != domain.ContentTypeMovie || repository.titleInput.Title != "Arrival" {
 		t.Fatalf("normalized title input = %+v, calls = %d", repository.titleInput, repository.calls)
-	}
-	if repository.titleInput.PosterURL == nil || *repository.titleInput.PosterURL != "https://example.com/poster.jpg" {
-		t.Fatalf("normalized poster URL = %v", repository.titleInput.PosterURL)
 	}
 	if repository.titleInput.VideoURL == nil || *repository.titleInput.VideoURL != "https://example.com/movie/master.m3u8" {
 		t.Fatalf("normalized video URL = %v", repository.titleInput.VideoURL)
@@ -118,7 +113,6 @@ func TestCreateTitleRejectsInvalidInputBeforeRepository(t *testing.T) {
 	}{
 		{name: "unsupported type", input: CreateTitleInput{Type: "documentary", Title: "Film", ReleaseDate: time.Now()}},
 		{name: "missing release date", input: CreateTitleInput{Type: domain.ContentTypeMovie, Title: "Film"}},
-		{name: "invalid URL", input: CreateTitleInput{Type: domain.ContentTypeMovie, Title: "Film", ReleaseDate: time.Now(), PosterURL: stringPointer("file://poster.jpg")}},
 		{name: "invalid video URL", input: CreateTitleInput{Type: domain.ContentTypeMovie, Title: "Film", ReleaseDate: time.Now(), VideoURL: stringPointer("file://movie.m3u8")}},
 		{name: "series cannot have a direct video URL", input: CreateTitleInput{Type: domain.ContentTypeSeries, Title: "Series", ReleaseDate: time.Now(), VideoURL: stringPointer("https://example.com/series.m3u8")}},
 		{name: "duplicate genres", input: CreateTitleInput{Type: domain.ContentTypeMovie, Title: "Film", ReleaseDate: time.Now(), GenreIDs: []string{"same", "same"}}},

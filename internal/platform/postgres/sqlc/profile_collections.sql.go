@@ -82,7 +82,8 @@ SELECT
     t.id::text AS id,
     t.title,
     t.type,
-    t.poster_url,
+    COALESCE((SELECT ci.url FROM catalog_images AS ci
+              WHERE ci.title_id = t.id AND ci.image_type = 'poster' AND ci.is_primary LIMIT 1), '')::text AS poster_url,
     f.created_at AS saved_at
 FROM profile_favorites AS f
 JOIN titles AS t ON t.id = f.title_id
@@ -95,7 +96,7 @@ type ListProfileFavoritesRow struct {
 	ID        string             `json:"id"`
 	Title     string             `json:"title"`
 	Type      string             `json:"type"`
-	PosterUrl pgtype.Text        `json:"poster_url"`
+	PosterUrl string             `json:"poster_url"`
 	SavedAt   pgtype.Timestamptz `json:"saved_at"`
 }
 
@@ -130,7 +131,8 @@ SELECT
     t.id::text AS id,
     t.title,
     t.type,
-    t.poster_url,
+    COALESCE((SELECT ci.url FROM catalog_images AS ci
+              WHERE ci.title_id = t.id AND ci.image_type = 'poster' AND ci.is_primary LIMIT 1), '')::text AS poster_url,
     w.created_at AS saved_at
 FROM profile_watchlist AS w
 JOIN titles AS t ON t.id = w.title_id
@@ -143,7 +145,7 @@ type ListProfileWatchlistRow struct {
 	ID        string             `json:"id"`
 	Title     string             `json:"title"`
 	Type      string             `json:"type"`
-	PosterUrl pgtype.Text        `json:"poster_url"`
+	PosterUrl string             `json:"poster_url"`
 	SavedAt   pgtype.Timestamptz `json:"saved_at"`
 }
 

@@ -7,8 +7,10 @@ SELECT
     t.release_date,
     t.runtime_minutes,
     t.maturity_rating,
-    t.poster_url,
-    t.backdrop_url,
+    COALESCE((SELECT ci.url FROM catalog_images AS ci
+              WHERE ci.title_id = t.id AND ci.image_type = 'poster' AND ci.is_primary LIMIT 1), '')::text AS poster_url,
+    COALESCE((SELECT ci.url FROM catalog_images AS ci
+              WHERE ci.title_id = t.id AND ci.image_type = 'backdrop' AND ci.is_primary LIMIT 1), '')::text AS backdrop_url,
     t.created_at,
     t.updated_at
 FROM titles AS t
@@ -62,9 +64,10 @@ SELECT
     release_date,
     runtime_minutes,
     maturity_rating,
-    poster_url,
-    backdrop_url,
-    video_url,
+    COALESCE((SELECT ci.url FROM catalog_images AS ci
+              WHERE ci.title_id = titles.id AND ci.image_type = 'poster' AND ci.is_primary LIMIT 1), '')::text AS poster_url,
+    COALESCE((SELECT ci.url FROM catalog_images AS ci
+              WHERE ci.title_id = titles.id AND ci.image_type = 'backdrop' AND ci.is_primary LIMIT 1), '')::text AS backdrop_url,
     created_at,
     updated_at
 FROM titles
@@ -79,8 +82,6 @@ SET title = CASE WHEN sqlc.arg(title_set)::boolean THEN sqlc.arg(title)::varchar
     release_date = CASE WHEN sqlc.arg(release_date_set)::boolean THEN sqlc.arg(release_date)::date ELSE release_date END,
     runtime_minutes = CASE WHEN sqlc.arg(runtime_minutes_set)::boolean THEN sqlc.narg(runtime_minutes)::integer ELSE runtime_minutes END,
     maturity_rating = CASE WHEN sqlc.arg(maturity_rating_set)::boolean THEN sqlc.narg(maturity_rating)::varchar ELSE maturity_rating END,
-    poster_url = CASE WHEN sqlc.arg(poster_url_set)::boolean THEN sqlc.narg(poster_url)::text ELSE poster_url END,
-    backdrop_url = CASE WHEN sqlc.arg(backdrop_url_set)::boolean THEN sqlc.narg(backdrop_url)::text ELSE backdrop_url END,
     video_url = CASE WHEN sqlc.arg(video_url_set)::boolean THEN sqlc.narg(video_url)::text ELSE video_url END,
     archived_at = CASE
         WHEN sqlc.arg(archived_set)::boolean AND sqlc.arg(archived)::boolean THEN COALESCE(archived_at, NOW())
@@ -97,8 +98,10 @@ RETURNING
     release_date,
     runtime_minutes,
     maturity_rating,
-    poster_url,
-    backdrop_url,
+    COALESCE((SELECT ci.url FROM catalog_images AS ci
+              WHERE ci.title_id = titles.id AND ci.image_type = 'poster' AND ci.is_primary LIMIT 1), '')::text AS poster_url,
+    COALESCE((SELECT ci.url FROM catalog_images AS ci
+              WHERE ci.title_id = titles.id AND ci.image_type = 'backdrop' AND ci.is_primary LIMIT 1), '')::text AS backdrop_url,
     video_url,
     created_at,
     updated_at,
@@ -122,8 +125,6 @@ INSERT INTO titles (
     release_date,
     runtime_minutes,
     maturity_rating,
-    poster_url,
-    backdrop_url,
     video_url
 )
 VALUES (
@@ -133,8 +134,6 @@ VALUES (
     sqlc.arg(release_date)::date,
     sqlc.narg(runtime_minutes)::integer,
     sqlc.narg(maturity_rating)::varchar,
-    sqlc.narg(poster_url)::text,
-    sqlc.narg(backdrop_url)::text,
     sqlc.narg(video_url)::text
 )
 RETURNING
@@ -145,8 +144,6 @@ RETURNING
     release_date,
     runtime_minutes,
     maturity_rating,
-    poster_url,
-    backdrop_url,
     video_url,
     created_at,
     updated_at;
@@ -189,22 +186,19 @@ WHERE g.id = sqlc.arg(id)::uuid
   AND NOT EXISTS (SELECT 1 FROM title_genres AS tg WHERE tg.genre_id = g.id);
 
 -- name: CreateCatalogPerson :one
-INSERT INTO people (name, biography, profile_image_url)
-VALUES (
-    sqlc.arg(name)::varchar,
-    sqlc.arg(biography)::text,
-    sqlc.narg(profile_image_url)::text
-)
-RETURNING id::text AS id, name, biography, profile_image_url;
+INSERT INTO people (name, biography)
+VALUES (sqlc.arg(name)::varchar, sqlc.arg(biography)::text)
+RETURNING id::text AS id, name, biography;
 
 -- name: UpdateCatalogPerson :one
 UPDATE people
 SET name = CASE WHEN sqlc.arg(name_set)::boolean THEN sqlc.arg(name)::varchar ELSE name END,
     biography = CASE WHEN sqlc.arg(biography_set)::boolean THEN sqlc.arg(biography)::text ELSE biography END,
-    profile_image_url = CASE WHEN sqlc.arg(profile_image_url_set)::boolean THEN sqlc.narg(profile_image_url)::text ELSE profile_image_url END,
     updated_at = NOW()
 WHERE id = sqlc.arg(id)::uuid
-RETURNING id::text AS id, name, biography, profile_image_url;
+RETURNING id::text AS id, name, biography,
+    COALESCE((SELECT ci.url FROM catalog_images AS ci
+              WHERE ci.person_id = people.id AND ci.image_type = 'profile' AND ci.is_primary LIMIT 1), '')::text AS profile_image_url;
 
 -- name: DeleteCatalogPerson :execrows
 DELETE FROM people AS p
@@ -276,8 +270,10 @@ WHERE tc.title_id = sqlc.arg(title_id)::uuid
 ORDER BY tc.billing_order, p.name, tc.role;
 
 -- name: ListCatalogPeople :many
-SELECT id::text AS id, name, biography, profile_image_url
-FROM people
+SELECT p.id::text AS id, p.name, p.biography,
+    COALESCE((SELECT ci.url FROM catalog_images AS ci
+              WHERE ci.person_id = p.id AND ci.image_type = 'profile' AND ci.is_primary LIMIT 1), '')::text AS profile_image_url
+FROM people AS p
 WHERE (sqlc.narg('search')::text IS NULL
        OR name ILIKE '%' || sqlc.narg('search')::text || '%'
        OR biography ILIKE '%' || sqlc.narg('search')::text || '%')
@@ -293,9 +289,11 @@ WHERE (sqlc.narg('search')::text IS NULL
        OR biography ILIKE '%' || sqlc.narg('search')::text || '%');
 
 -- name: GetCatalogPersonByID :one
-SELECT id::text AS id, name, biography, profile_image_url
-FROM people
-WHERE id = sqlc.arg(id)::uuid
+SELECT p.id::text AS id, p.name, p.biography,
+    COALESCE((SELECT ci.url FROM catalog_images AS ci
+              WHERE ci.person_id = p.id AND ci.image_type = 'profile' AND ci.is_primary LIMIT 1), '')::text AS profile_image_url
+FROM people AS p
+WHERE p.id = sqlc.arg(id)::uuid
 LIMIT 1;
 
 -- name: ListSeasonsByTitleID :many
@@ -363,7 +361,6 @@ SELECT
     description,
     release_date,
     runtime_minutes,
-    video_url,
     created_at,
     updated_at
 FROM episodes

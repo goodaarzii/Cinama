@@ -17,8 +17,6 @@ type CreateTitleInput struct {
 	ReleaseDate    time.Time
 	RuntimeMinutes *int32
 	MaturityRating *string
-	PosterURL      *string
-	BackdropURL    *string
 	VideoURL       *string
 	GenreIDs       []string
 	Cast           []CreateCastInput
@@ -37,9 +35,8 @@ type CreateGenreInput struct {
 }
 
 type CreatePersonInput struct {
-	Name            string
-	Biography       string
-	ProfileImageURL *string
+	Name      string
+	Biography string
 }
 
 type CreateSeasonInput struct {
@@ -118,8 +115,7 @@ func NewCreatePersonUseCase(catalog CatalogWriter) *CreatePersonUseCase {
 func (uc *CreatePersonUseCase) Execute(ctx context.Context, input CreatePersonInput) (domain.Person, error) {
 	input.Name = strings.TrimSpace(input.Name)
 	input.Biography = strings.TrimSpace(input.Biography)
-	input.ProfileImageURL, _ = normalizeURL(input.ProfileImageURL)
-	if !validText(input.Name, 255) || !utf8.ValidString(input.Biography) || !validOptionalURL(input.ProfileImageURL) {
+	if !validText(input.Name, 255) || !utf8.ValidString(input.Biography) {
 		return domain.Person{}, domain.ErrInvalidInput
 	}
 	return uc.catalog.CreatePerson(ctx, input)
@@ -193,13 +189,11 @@ func normalizeCreateTitle(input CreateTitleInput) (CreateTitleInput, error) {
 	input.Title = strings.TrimSpace(input.Title)
 	input.Description = strings.TrimSpace(input.Description)
 	input.MaturityRating = normalizeOptionalText(input.MaturityRating)
-	input.PosterURL, _ = normalizeURL(input.PosterURL)
-	input.BackdropURL, _ = normalizeURL(input.BackdropURL)
 	input.VideoURL, _ = normalizeURL(input.VideoURL)
 	if (input.Type != domain.ContentTypeMovie && input.Type != domain.ContentTypeSeries) ||
 		!validText(input.Title, 255) || !utf8.ValidString(input.Description) || input.ReleaseDate.IsZero() ||
 		!validRuntime(input.RuntimeMinutes) || !validTextPointer(input.MaturityRating, 20) ||
-		!validOptionalURL(input.PosterURL) || !validOptionalURL(input.BackdropURL) || !validOptionalURL(input.VideoURL) ||
+		!validOptionalURL(input.VideoURL) ||
 		(input.Type == domain.ContentTypeSeries && input.VideoURL != nil) ||
 		len(input.GenreIDs) > 50 || len(input.Cast) > 100 {
 		return CreateTitleInput{}, domain.ErrInvalidInput

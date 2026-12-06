@@ -63,8 +63,8 @@ func (r *CatalogRepository) ListTitles(
 			row.ReleaseDate,
 			row.RuntimeMinutes,
 			row.MaturityRating,
-			row.PosterUrl,
-			row.BackdropUrl,
+			textFromString(row.PosterUrl),
+			textFromString(row.BackdropUrl),
 			pgtype.Text{},
 			row.CreatedAt,
 			row.UpdatedAt,
@@ -99,9 +99,9 @@ func (r *CatalogRepository) GetTitleByID(
 		row.ReleaseDate,
 		row.RuntimeMinutes,
 		row.MaturityRating,
-		row.PosterUrl,
-		row.BackdropUrl,
-		row.VideoUrl,
+		textFromString(row.PosterUrl),
+		textFromString(row.BackdropUrl),
+		pgtype.Text{},
 		row.CreatedAt,
 		row.UpdatedAt,
 	), nil
@@ -193,7 +193,7 @@ func (r *CatalogRepository) ListPeople(
 			ID:              row.ID,
 			Name:            row.Name,
 			Biography:       row.Biography,
-			ProfileImageURL: nullableString(row.ProfileImageUrl),
+			ProfileImageURL: optionalString(row.ProfileImageUrl),
 		})
 	}
 	return people, totalCount, nil
@@ -220,7 +220,7 @@ func (r *CatalogRepository) GetPersonByID(
 		ID:              row.ID,
 		Name:            row.Name,
 		Biography:       row.Biography,
-		ProfileImageURL: nullableString(row.ProfileImageUrl),
+		ProfileImageURL: optionalString(row.ProfileImageUrl),
 	}, nil
 }
 
@@ -305,7 +305,6 @@ func (r *CatalogRepository) ListEpisodesBySeasonID(
 			Description:    row.Description,
 			ReleaseDate:    nullableDate(row.ReleaseDate),
 			RuntimeMinutes: nullableInt32FromPg(row.RuntimeMinutes),
-			VideoURL:       nullableString(row.VideoUrl),
 			CreatedAt:      row.CreatedAt.Time,
 			UpdatedAt:      row.UpdatedAt.Time,
 		})
@@ -348,8 +347,6 @@ func (r *CatalogRepository) CreateTitle(
 		ReleaseDate:    pgtype.Date{Time: input.ReleaseDate, Valid: true},
 		RuntimeMinutes: nullableInt32(input.RuntimeMinutes),
 		MaturityRating: nullableText(input.MaturityRating),
-		PosterUrl:      nullableText(input.PosterURL),
-		BackdropUrl:    nullableText(input.BackdropURL),
 		VideoUrl:       nullableText(input.VideoURL),
 	})
 	if err != nil {
@@ -399,8 +396,8 @@ func (r *CatalogRepository) CreateTitle(
 		row.ReleaseDate,
 		row.RuntimeMinutes,
 		row.MaturityRating,
-		row.PosterUrl,
-		row.BackdropUrl,
+		pgtype.Text{},
+		pgtype.Text{},
 		row.VideoUrl,
 		row.CreatedAt,
 		row.UpdatedAt,
@@ -441,18 +438,16 @@ func (r *CatalogRepository) CreatePerson(
 	input application.CreatePersonInput,
 ) (domain.Person, error) {
 	row, err := r.queries.CreateCatalogPerson(ctx, db.CreateCatalogPersonParams{
-		Name:            input.Name,
-		Biography:       input.Biography,
-		ProfileImageUrl: nullableText(input.ProfileImageURL),
+		Name:      input.Name,
+		Biography: input.Biography,
 	})
 	if err != nil {
 		return domain.Person{}, mapCatalogWriteError(err)
 	}
 	return domain.Person{
-		ID:              row.ID,
-		Name:            row.Name,
-		Biography:       row.Biography,
-		ProfileImageURL: nullableString(row.ProfileImageUrl),
+		ID:        row.ID,
+		Name:      row.Name,
+		Biography: row.Biography,
 	}, nil
 }
 
@@ -514,7 +509,6 @@ func (r *CatalogRepository) CreateEpisode(
 		Description:    row.Description,
 		ReleaseDate:    nullableDate(row.ReleaseDate),
 		RuntimeMinutes: nullableInt32FromPg(row.RuntimeMinutes),
-		VideoURL:       nullableString(row.VideoUrl),
 		CreatedAt:      row.CreatedAt.Time,
 		UpdatedAt:      row.UpdatedAt.Time,
 	}, nil
@@ -615,6 +609,20 @@ func nullableString(value pgtype.Text) *string {
 	}
 	converted := value.String
 	return &converted
+}
+
+func textFromString(value string) pgtype.Text {
+	if value == "" {
+		return pgtype.Text{}
+	}
+	return pgtype.Text{String: value, Valid: true}
+}
+
+func optionalString(value string) *string {
+	if value == "" {
+		return nil
+	}
+	return &value
 }
 
 func nullableDate(value pgtype.Date) *time.Time {

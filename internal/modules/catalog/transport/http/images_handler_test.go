@@ -85,7 +85,7 @@ func TestListCatalogImagesRouteReturnsImageMetadata(t *testing.T) {
 		t.Fatalf("decode response: %v", err)
 	}
 	if len(body.Images) != 1 || body.Images[0].URL != "https://images.example/poster.jpg" ||
-		body.Images[0].License != "CC BY 4.0" || body.Images[0].Attribution != "Example creator" {
+		body.Images[0].License != "CC BY 4.0" || body.Images[0].Attribution != "Example creator" || !body.Images[0].IsPrimary {
 		t.Fatalf("unexpected image response: %+v", body)
 	}
 }

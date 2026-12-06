@@ -48,12 +48,21 @@ type Genre struct {
 }
 
 type Person struct {
-	ID              pgtype.UUID        `json:"id"`
-	Name            string             `json:"name"`
-	Biography       string             `json:"biography"`
-	ProfileImageUrl pgtype.Text        `json:"profile_image_url"`
-	CreatedAt       pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+	ID        pgtype.UUID        `json:"id"`
+	Name      string             `json:"name"`
+	Biography string             `json:"biography"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+}
+
+type PlaybackSession struct {
+	ID        pgtype.UUID        `json:"id"`
+	UserID    pgtype.UUID        `json:"user_id"`
+	ProfileID pgtype.UUID        `json:"profile_id"`
+	TitleID   pgtype.UUID        `json:"title_id"`
+	EpisodeID pgtype.UUID        `json:"episode_id"`
+	StartedAt pgtype.Timestamptz `json:"started_at"`
+	EndedAt   pgtype.Timestamptz `json:"ended_at"`
 }
 
 type Profile struct {
@@ -108,8 +117,6 @@ type Title struct {
 	ReleaseDate    pgtype.Date        `json:"release_date"`
 	RuntimeMinutes pgtype.Int4        `json:"runtime_minutes"`
 	MaturityRating pgtype.Text        `json:"maturity_rating"`
-	PosterUrl      pgtype.Text        `json:"poster_url"`
-	BackdropUrl    pgtype.Text        `json:"backdrop_url"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 	ArchivedAt     pgtype.Timestamptz `json:"archived_at"`
