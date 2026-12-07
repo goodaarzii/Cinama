@@ -58,6 +58,7 @@ func TestUpdateTitleNormalizesPartialFieldsAndSupportsClear(t *testing.T) {
 	genreIDs := []string{}
 	cast := []CreateCastInput{}
 	archived := false
+	featured := true
 
 	_, err := useCase.Execute(context.Background(), "title-id", UpdateTitleInput{
 		Title:          PatchField[string]{Set: true, Value: &title},
@@ -66,6 +67,7 @@ func TestUpdateTitleNormalizesPartialFieldsAndSupportsClear(t *testing.T) {
 		GenreIDs:       PatchField[[]string]{Set: true, Value: &genreIDs},
 		Cast:           PatchField[[]CreateCastInput]{Set: true, Value: &cast},
 		Archived:       PatchField[bool]{Set: true, Value: &archived},
+		IsFeatured:     PatchField[bool]{Set: true, Value: &featured},
 	})
 	if err != nil {
 		t.Fatalf("UpdateTitle returned an error: %v", err)
@@ -85,6 +87,9 @@ func TestUpdateTitleNormalizesPartialFieldsAndSupportsClear(t *testing.T) {
 	if !repository.titleInput.Cast.Set || repository.titleInput.Cast.Value == nil || len(*repository.titleInput.Cast.Value) != 0 {
 		t.Fatalf("empty cast list should be preserved to clear links: %+v", repository.titleInput.Cast)
 	}
+	if !repository.titleInput.IsFeatured.Set || repository.titleInput.IsFeatured.Value == nil || !*repository.titleInput.IsFeatured.Value {
+		t.Fatalf("featured flag should be preserved in title patch: %+v", repository.titleInput.IsFeatured)
+	}
 }
 
 func TestUpdateTitleRejectsInvalidPatchBeforeRepository(t *testing.T) {
@@ -103,6 +108,7 @@ func TestUpdateTitleRejectsInvalidPatchBeforeRepository(t *testing.T) {
 		{name: "invalid video URL", input: UpdateTitleInput{VideoURL: PatchField[string]{Set: true, Value: &invalidVideoURL}}},
 		{name: "null genre list", input: UpdateTitleInput{GenreIDs: PatchField[[]string]{Set: true}}},
 		{name: "null archived state", input: UpdateTitleInput{Archived: PatchField[bool]{Set: true}}},
+		{name: "null featured state", input: UpdateTitleInput{IsFeatured: PatchField[bool]{Set: true}}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

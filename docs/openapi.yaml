@@ -302,6 +302,23 @@ paths:
                   titles: { type: array, items: { $ref: '#/components/schemas/Title' } }
                   pagination: { $ref: '#/components/schemas/Pagination' }
         '400': { $ref: '#/components/responses/BadRequest' }
+  /api/v1/catalog/featured:
+    get:
+      tags: [Catalog]
+      summary: List featured titles for the home-page slider
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 20, default: 5 } }
+      responses:
+        '200':
+          description: Featured, active movies and series; stream URLs are not returned.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [titles]
+                properties:
+                  titles: { type: array, items: { $ref: '#/components/schemas/Title' } }
+        '400': { $ref: '#/components/responses/BadRequest' }
   /api/v1/catalog/titles/{titleId}:
     parameters:
       - $ref: '#/components/parameters/TitleId'
@@ -1394,7 +1411,7 @@ components:
         profile_image_url: { type: string, format: uri }
     Title:
       type: object
-      required: [id, type, title, description, release_date, created_at, updated_at, archived]
+      required: [id, type, title, description, release_date, is_featured, created_at, updated_at, archived]
       properties:
         id: { type: string, format: uuid }
         type: { type: string, enum: [movie, series] }
@@ -1405,6 +1422,7 @@ components:
         maturity_rating: { type: string }
         poster_url: { type: string, format: uri }
         backdrop_url: { type: string, format: uri }
+        is_featured: { type: boolean, description: Selected for the public home-page slider. }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
         archived: { type: boolean }
@@ -1482,6 +1500,7 @@ components:
         runtime_minutes: { type: [integer, 'null'] }
         maturity_rating: { type: [string, 'null'] }
         video_url: { type: [string, 'null'], format: uri, description: Movies only; series streams belong to episodes. }
+        is_featured: { type: boolean, default: false, description: Include this title in the home-page slider. }
         genre_ids: { type: array, items: { type: string, format: uuid } }
         cast:
           type: array
@@ -1503,6 +1522,7 @@ components:
         runtime_minutes: { type: [integer, 'null'] }
         maturity_rating: { type: [string, 'null'] }
         video_url: { type: [string, 'null'], format: uri }
+        is_featured: { type: boolean }
         genre_ids: { type: array, items: { type: string, format: uuid } }
         cast: { type: array, items: { type: object } }
         archived: { type: boolean }

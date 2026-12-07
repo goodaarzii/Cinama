@@ -481,7 +481,8 @@ INSERT INTO titles (
     release_date,
     runtime_minutes,
     maturity_rating,
-    video_url
+    video_url,
+    is_featured
 )
 VALUES (
     $1::varchar,
@@ -490,7 +491,8 @@ VALUES (
     $4::date,
     $5::integer,
     $6::varchar,
-    $7::text
+    $7::text,
+    $8::boolean
 )
 RETURNING
     id::text AS id,
@@ -501,6 +503,7 @@ RETURNING
     runtime_minutes,
     maturity_rating,
     video_url,
+    is_featured,
     created_at,
     updated_at
 `
@@ -513,6 +516,7 @@ type CreateCatalogTitleParams struct {
 	RuntimeMinutes pgtype.Int4 `json:"runtime_minutes"`
 	MaturityRating pgtype.Text `json:"maturity_rating"`
 	VideoUrl       pgtype.Text `json:"video_url"`
+	IsFeatured     bool        `json:"is_featured"`
 }
 
 type CreateCatalogTitleRow struct {
@@ -524,6 +528,7 @@ type CreateCatalogTitleRow struct {
 	RuntimeMinutes pgtype.Int4        `json:"runtime_minutes"`
 	MaturityRating pgtype.Text        `json:"maturity_rating"`
 	VideoUrl       pgtype.Text        `json:"video_url"`
+	IsFeatured     bool               `json:"is_featured"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 }
@@ -537,6 +542,7 @@ func (q *Queries) CreateCatalogTitle(ctx context.Context, arg CreateCatalogTitle
 		arg.RuntimeMinutes,
 		arg.MaturityRating,
 		arg.VideoUrl,
+		arg.IsFeatured,
 	)
 	var i CreateCatalogTitleRow
 	err := row.Scan(
@@ -548,6 +554,7 @@ func (q *Queries) CreateCatalogTitle(ctx context.Context, arg CreateCatalogTitle
 		&i.RuntimeMinutes,
 		&i.MaturityRating,
 		&i.VideoUrl,
+		&i.IsFeatured,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -626,6 +633,7 @@ SELECT
     COALESCE((SELECT ci.url FROM catalog_images AS ci
               WHERE ci.title_id = t.id AND ci.image_type = 'backdrop' AND ci.is_primary LIMIT 1), '')::text AS backdrop_url,
     t.video_url,
+    t.is_featured,
     t.created_at,
     t.updated_at,
     t.archived_at
@@ -645,6 +653,7 @@ type GetAdminCatalogTitleByIDRow struct {
 	PosterUrl      string             `json:"poster_url"`
 	BackdropUrl    string             `json:"backdrop_url"`
 	VideoUrl       pgtype.Text        `json:"video_url"`
+	IsFeatured     bool               `json:"is_featured"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 	ArchivedAt     pgtype.Timestamptz `json:"archived_at"`
@@ -664,6 +673,7 @@ func (q *Queries) GetAdminCatalogTitleByID(ctx context.Context, id pgtype.UUID) 
 		&i.PosterUrl,
 		&i.BackdropUrl,
 		&i.VideoUrl,
+		&i.IsFeatured,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.ArchivedAt,
@@ -774,6 +784,7 @@ SELECT
               WHERE ci.title_id = titles.id AND ci.image_type = 'poster' AND ci.is_primary LIMIT 1), '')::text AS poster_url,
     COALESCE((SELECT ci.url FROM catalog_images AS ci
               WHERE ci.title_id = titles.id AND ci.image_type = 'backdrop' AND ci.is_primary LIMIT 1), '')::text AS backdrop_url,
+    is_featured,
     created_at,
     updated_at
 FROM titles
@@ -792,6 +803,7 @@ type GetCatalogTitleByIDRow struct {
 	MaturityRating pgtype.Text        `json:"maturity_rating"`
 	PosterUrl      string             `json:"poster_url"`
 	BackdropUrl    string             `json:"backdrop_url"`
+	IsFeatured     bool               `json:"is_featured"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 }
@@ -809,6 +821,7 @@ func (q *Queries) GetCatalogTitleByID(ctx context.Context, id pgtype.UUID) (GetC
 		&i.MaturityRating,
 		&i.PosterUrl,
 		&i.BackdropUrl,
+		&i.IsFeatured,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -870,6 +883,7 @@ SELECT
     COALESCE((SELECT ci.url FROM catalog_images AS ci
               WHERE ci.title_id = t.id AND ci.image_type = 'backdrop' AND ci.is_primary LIMIT 1), '')::text AS backdrop_url,
     t.video_url,
+    t.is_featured,
     t.created_at,
     t.updated_at,
     t.archived_at
@@ -903,6 +917,7 @@ type ListAdminCatalogTitlesRow struct {
 	PosterUrl      string             `json:"poster_url"`
 	BackdropUrl    string             `json:"backdrop_url"`
 	VideoUrl       pgtype.Text        `json:"video_url"`
+	IsFeatured     bool               `json:"is_featured"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 	ArchivedAt     pgtype.Timestamptz `json:"archived_at"`
@@ -934,6 +949,7 @@ func (q *Queries) ListAdminCatalogTitles(ctx context.Context, arg ListAdminCatal
 			&i.PosterUrl,
 			&i.BackdropUrl,
 			&i.VideoUrl,
+			&i.IsFeatured,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.ArchivedAt,
@@ -1238,6 +1254,7 @@ SELECT
               WHERE ci.title_id = t.id AND ci.image_type = 'poster' AND ci.is_primary LIMIT 1), '')::text AS poster_url,
     COALESCE((SELECT ci.url FROM catalog_images AS ci
               WHERE ci.title_id = t.id AND ci.image_type = 'backdrop' AND ci.is_primary LIMIT 1), '')::text AS backdrop_url,
+    t.is_featured,
     t.created_at,
     t.updated_at
 FROM titles AS t
@@ -1286,6 +1303,7 @@ type ListCatalogTitlesRow struct {
 	MaturityRating pgtype.Text        `json:"maturity_rating"`
 	PosterUrl      string             `json:"poster_url"`
 	BackdropUrl    string             `json:"backdrop_url"`
+	IsFeatured     bool               `json:"is_featured"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 }
@@ -1318,6 +1336,7 @@ func (q *Queries) ListCatalogTitles(ctx context.Context, arg ListCatalogTitlesPa
 			&i.MaturityRating,
 			&i.PosterUrl,
 			&i.BackdropUrl,
+			&i.IsFeatured,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -1385,6 +1404,77 @@ func (q *Queries) ListEpisodesBySeasonID(ctx context.Context, seasonID pgtype.UU
 			&i.Description,
 			&i.ReleaseDate,
 			&i.RuntimeMinutes,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listFeaturedCatalogTitles = `-- name: ListFeaturedCatalogTitles :many
+SELECT
+    t.id::text AS id,
+    t.type,
+    t.title,
+    t.description,
+    t.release_date,
+    t.runtime_minutes,
+    t.maturity_rating,
+    COALESCE((SELECT ci.url FROM catalog_images AS ci
+              WHERE ci.title_id = t.id AND ci.image_type = 'poster' AND ci.is_primary LIMIT 1), '')::text AS poster_url,
+    COALESCE((SELECT ci.url FROM catalog_images AS ci
+              WHERE ci.title_id = t.id AND ci.image_type = 'backdrop' AND ci.is_primary LIMIT 1), '')::text AS backdrop_url,
+    t.is_featured,
+    t.created_at,
+    t.updated_at
+FROM titles AS t
+WHERE t.is_featured = TRUE
+  AND t.archived_at IS NULL
+ORDER BY t.updated_at DESC, t.release_date DESC, t.id
+LIMIT $1::integer
+`
+
+type ListFeaturedCatalogTitlesRow struct {
+	ID             string             `json:"id"`
+	Type           string             `json:"type"`
+	Title          string             `json:"title"`
+	Description    string             `json:"description"`
+	ReleaseDate    pgtype.Date        `json:"release_date"`
+	RuntimeMinutes pgtype.Int4        `json:"runtime_minutes"`
+	MaturityRating pgtype.Text        `json:"maturity_rating"`
+	PosterUrl      string             `json:"poster_url"`
+	BackdropUrl    string             `json:"backdrop_url"`
+	IsFeatured     bool               `json:"is_featured"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+func (q *Queries) ListFeaturedCatalogTitles(ctx context.Context, maxResults int32) ([]ListFeaturedCatalogTitlesRow, error) {
+	rows, err := q.db.Query(ctx, listFeaturedCatalogTitles, maxResults)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListFeaturedCatalogTitlesRow
+	for rows.Next() {
+		var i ListFeaturedCatalogTitlesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Type,
+			&i.Title,
+			&i.Description,
+			&i.ReleaseDate,
+			&i.RuntimeMinutes,
+			&i.MaturityRating,
+			&i.PosterUrl,
+			&i.BackdropUrl,
+			&i.IsFeatured,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -1923,13 +2013,14 @@ SET title = CASE WHEN $1::boolean THEN $2::varchar ELSE title END,
     runtime_minutes = CASE WHEN $7::boolean THEN $8::integer ELSE runtime_minutes END,
     maturity_rating = CASE WHEN $9::boolean THEN $10::varchar ELSE maturity_rating END,
     video_url = CASE WHEN $11::boolean THEN $12::text ELSE video_url END,
+    is_featured = CASE WHEN $13::boolean THEN $14::boolean ELSE is_featured END,
     archived_at = CASE
-        WHEN $13::boolean AND $14::boolean THEN COALESCE(archived_at, NOW())
-        WHEN $13::boolean THEN NULL
+        WHEN $15::boolean AND $16::boolean THEN COALESCE(archived_at, NOW())
+        WHEN $15::boolean THEN NULL
         ELSE archived_at
     END,
     updated_at = NOW()
-WHERE id = $15::uuid
+WHERE id = $17::uuid
 RETURNING
     id::text AS id,
     type,
@@ -1943,6 +2034,7 @@ RETURNING
     COALESCE((SELECT ci.url FROM catalog_images AS ci
               WHERE ci.title_id = titles.id AND ci.image_type = 'backdrop' AND ci.is_primary LIMIT 1), '')::text AS backdrop_url,
     video_url,
+    is_featured,
     created_at,
     updated_at,
     archived_at
@@ -1961,6 +2053,8 @@ type UpdateCatalogTitleParams struct {
 	MaturityRating    pgtype.Text `json:"maturity_rating"`
 	VideoUrlSet       bool        `json:"video_url_set"`
 	VideoUrl          pgtype.Text `json:"video_url"`
+	IsFeaturedSet     bool        `json:"is_featured_set"`
+	IsFeatured        bool        `json:"is_featured"`
 	ArchivedSet       bool        `json:"archived_set"`
 	Archived          bool        `json:"archived"`
 	ID                pgtype.UUID `json:"id"`
@@ -1977,6 +2071,7 @@ type UpdateCatalogTitleRow struct {
 	PosterUrl      string             `json:"poster_url"`
 	BackdropUrl    string             `json:"backdrop_url"`
 	VideoUrl       pgtype.Text        `json:"video_url"`
+	IsFeatured     bool               `json:"is_featured"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 	ArchivedAt     pgtype.Timestamptz `json:"archived_at"`
@@ -1996,6 +2091,8 @@ func (q *Queries) UpdateCatalogTitle(ctx context.Context, arg UpdateCatalogTitle
 		arg.MaturityRating,
 		arg.VideoUrlSet,
 		arg.VideoUrl,
+		arg.IsFeaturedSet,
+		arg.IsFeatured,
 		arg.ArchivedSet,
 		arg.Archived,
 		arg.ID,
@@ -2012,6 +2109,7 @@ func (q *Queries) UpdateCatalogTitle(ctx context.Context, arg UpdateCatalogTitle
 		&i.PosterUrl,
 		&i.BackdropUrl,
 		&i.VideoUrl,
+		&i.IsFeatured,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.ArchivedAt,

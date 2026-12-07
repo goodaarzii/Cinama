@@ -86,6 +86,7 @@ func TestCreateTitleNormalizesAndValidatesRelationships(t *testing.T) {
 		ReleaseDate:    time.Date(2016, time.November, 11, 0, 0, 0, 0, time.UTC),
 		VideoURL:       &videoURL,
 		MaturityRating: &rating,
+		IsFeatured:     true,
 		GenreIDs:       []string{"genre-id"},
 		Cast:           []CreateCastInput{{PersonID: "person-id", BillingOrder: 2}},
 	}
@@ -101,6 +102,9 @@ func TestCreateTitleNormalizesAndValidatesRelationships(t *testing.T) {
 	}
 	if repository.titleInput.Cast[0].Role != "cast" {
 		t.Fatalf("default cast role = %q, want cast", repository.titleInput.Cast[0].Role)
+	}
+	if !repository.titleInput.IsFeatured {
+		t.Fatal("featured flag was not passed through title creation")
 	}
 }
 

@@ -19,6 +19,7 @@ export default function App() {
   const [selectedProfile, setSelectedProfile] = useState<Profile | null>(null);
   const [page, setPage] = useState<Page>(() => window.location.pathname === "/admin" ? "admin" : "discover");
   const [titles, setTitles] = useState<Title[]>([]);
+  const [featuredTitles, setFeaturedTitles] = useState<Title[]>([]);
   const [genres, setGenres] = useState<Genre[]>([]);
   const [search, setSearch] = useState("");
   const [genreFilter, setGenreFilter] = useState("");
@@ -143,6 +144,15 @@ export default function App() {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (page === "admin") return;
+    let active = true;
+    api.listFeaturedTitles(20)
+      .then((result) => { if (active) setFeaturedTitles(result.titles); })
+      .catch(() => { if (active) setFeaturedTitles([]); });
+    return () => { active = false; };
+  }, [page]);
 
   useEffect(() => {
     if (!detail || detail.type !== "series") {
@@ -473,6 +483,7 @@ export default function App() {
 
   const visibleTitles = page === "favorites" ? favorites : page === "watchlist" ? watchlist : titles;
   const activeTitle = titles[0];
+  const featuredSlides = featuredTitles.length > 0 ? featuredTitles : activeTitle ? [activeTitle] : [];
   const isFiltering = Boolean(search.trim() || genreFilter || page === "movies" || page === "series");
 
   return (
@@ -543,29 +554,14 @@ export default function App() {
           />
         ) : (
           <>
-        {page === "discover" && !isFiltering && activeTitle && (
-          <section className="hero" style={activeTitle.backdrop_url ? { backgroundImage: `linear-gradient(90deg, rgba(7,15,43,.98) 0%, rgba(7,15,43,.84) 38%, rgba(7,15,43,.22) 100%), linear-gradient(0deg, #070f2b 0%, transparent 36%), url("${safeCssURL(activeTitle.backdrop_url)}")` } : undefined}>
-            <div className="hero-content">
-              <div className="hero-kicker"><span className="kicker-line" /> YOUR NEXT FAVORITE STORY</div>
-              <h1>{activeTitle.title}</h1>
-              <div className="hero-meta">
-                <span className="content-tag">{activeTitle.type === "movie" ? "FILM" : "SERIES"}</span>
-                {releaseYear(activeTitle.release_date) && <span>{releaseYear(activeTitle.release_date)}</span>}
-                {activeTitle.maturity_rating && <span className="rating-tag">{activeTitle.maturity_rating}</span>}
-                {activeTitle.runtime_minutes && <span>{activeTitle.runtime_minutes} min</span>}
-              </div>
-              <p>{activeTitle.description || "A story waiting to be discovered."}</p>
-              <div className="hero-actions">
-                <button className="button button-primary button-play" onClick={() => activeTitle.type === "movie" ? startTitlePlay(activeTitle, beginIntent) : openTitle(activeTitle)}><Icon name={activeTitle.type === "movie" ? "play" : "episodes"} size={17} fill={activeTitle.type === "movie"} /> {activeTitle.type === "movie" ? "Play" : "Explore episodes"}</button>
-                <button className="button button-glass" onClick={() => openTitle(activeTitle)}><Icon name="info" size={17} /> More details</button>
-              </div>
-              <div className="hero-caption"><span className="hero-caption-mark">C</span> Curated for your next movie night</div>
-            </div>
-            <div className="hero-index"><span>01</span><i /> FEATURED</div>
-          </section>
-        )}
+        {page === "discover" && !isFiltering && featuredSlides.length > 0 && <FeaturedHero
+          titles={featuredSlides}
+          curated={featuredTitles.length > 0}
+          onOpenTitle={openTitle}
+          onPlayTitle={(title) => startTitlePlay(title, beginIntent)}
+        />}
 
-        <section className={`catalog-section ${page === "discover" && !isFiltering && activeTitle ? "catalog-after-hero" : "catalog-compact"}`}>
+        <section className={`catalog-section ${page === "discover" && !isFiltering && featuredSlides.length > 0 ? "catalog-after-hero" : "catalog-compact"}`}>
           <div className="section-heading">
             <div>
               <p className="eyebrow">{page === "favorites" || page === "watchlist" ? "YOUR COLLECTION" : isFiltering ? "FIND YOUR NEXT WATCH" : "THE CINAMA COLLECTION"}</p>
@@ -664,6 +660,68 @@ function BrandLogo({ compact = false }: { compact?: boolean }) {
   return failed ? (
     <span className={compact ? "brand-fallback brand-fallback-compact" : "brand-fallback"}><span className="brand-symbol">C</span>{!compact && <span className="brand-name">CINAMA<span className="brand-period">.</span></span>}</span>
   ) : <img className={compact ? "brand-image brand-image-compact" : "brand-image"} src="/logo-one.svg" alt="Cinama" onError={() => setFailed(true)} />;
+}
+
+function FeaturedHero({ titles, curated, onOpenTitle, onPlayTitle }: {
+  titles: Title[];
+  curated: boolean;
+  onOpenTitle: (title: Title) => void;
+  onPlayTitle: (title: Title) => void;
+}) {
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+
+  useEffect(() => setActiveIndex(0), [titles]);
+  useEffect(() => {
+    if (paused || titles.length < 2) return;
+    const timer = window.setInterval(() => setActiveIndex((current) => (current + 1) % titles.length), 5000);
+    return () => window.clearInterval(timer);
+  }, [paused, titles.length]);
+
+  const title = titles[activeIndex] ?? titles[0];
+  if (!title) return null;
+  const backdropURL = title.backdrop_url || title.poster_url;
+  const style = backdropURL ? {
+    backgroundImage: `linear-gradient(90deg, rgba(7,15,43,.98) 0%, rgba(7,15,43,.84) 38%, rgba(7,15,43,.22) 100%), linear-gradient(0deg, #070f2b 0%, transparent 36%), url("${safeCssURL(backdropURL)}")`,
+  } : undefined;
+
+  function showSlide(index: number) {
+    setActiveIndex((index + titles.length) % titles.length);
+  }
+
+  return <section
+    className="hero featured-hero"
+    style={style}
+    aria-label="Featured titles"
+    aria-roledescription="carousel"
+    onMouseEnter={() => setPaused(true)}
+    onMouseLeave={() => setPaused(false)}
+    onFocus={() => setPaused(true)}
+    onBlur={(event) => { if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setPaused(false); }}
+  >
+    <div className="hero-content" key={title.id}>
+      <div className="hero-kicker"><span className="kicker-line" /> {curated ? "FEATURED BY CINAMA" : "YOUR NEXT FAVORITE STORY"}</div>
+      <h1>{title.title}</h1>
+      <div className="hero-meta">
+        <span className="content-tag">{title.type === "movie" ? "FILM" : "SERIES"}</span>
+        {releaseYear(title.release_date) && <span>{releaseYear(title.release_date)}</span>}
+        {title.maturity_rating && <span className="rating-tag">{title.maturity_rating}</span>}
+        {title.runtime_minutes && <span>{title.runtime_minutes} min</span>}
+      </div>
+      <p>{title.description || "A story waiting to be discovered."}</p>
+      <div className="hero-actions">
+        <button className="button button-primary button-play" onClick={() => title.type === "movie" ? onPlayTitle(title) : onOpenTitle(title)}><Icon name={title.type === "movie" ? "play" : "episodes"} size={17} fill={title.type === "movie"} /> {title.type === "movie" ? "Play" : "Explore episodes"}</button>
+        <button className="button button-glass" onClick={() => onOpenTitle(title)}><Icon name="info" size={17} /> More details</button>
+      </div>
+      <div className="hero-caption"><span className="hero-caption-mark">C</span> {curated ? "A hand-picked story for your next movie night" : "A story from the Cinama collection"}</div>
+    </div>
+    <div className="hero-index"><span>{String(activeIndex + 1).padStart(2, "0")}</span><i /> {curated ? "FEATURED" : "DISCOVER"}</div>
+    {titles.length > 1 && <div className="hero-controls" aria-label="Choose featured title">
+      <button type="button" className="hero-arrow" onClick={() => showSlide(activeIndex - 1)} aria-label="Previous featured title">‹</button>
+      <div className="hero-dots">{titles.map((item, index) => <button key={item.id} type="button" className={index === activeIndex ? "hero-dot active" : "hero-dot"} onClick={() => showSlide(index)} aria-label={`Show featured title ${index + 1}: ${item.title}`} aria-current={index === activeIndex ? "true" : undefined} />)}</div>
+      <button type="button" className="hero-arrow" onClick={() => showSlide(activeIndex + 1)} aria-label="Next featured title">›</button>
+    </div>}
+  </section>;
 }
 
 function NavButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {

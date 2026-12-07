@@ -147,6 +147,7 @@ type CreateTitleRequest struct {
 	RuntimeMinutes *int32              `json:"runtime_minutes"`
 	MaturityRating *string             `json:"maturity_rating"`
 	VideoURL       *string             `json:"video_url"`
+	IsFeatured     bool                `json:"is_featured"`
 	GenreIDs       []string            `json:"genre_ids"`
 	Cast           []CreateCastRequest `json:"cast"`
 }
@@ -211,6 +212,7 @@ func (h *AdminHandler) CreateTitle(c *gin.Context) {
 		RuntimeMinutes: request.RuntimeMinutes,
 		MaturityRating: request.MaturityRating,
 		VideoURL:       request.VideoURL,
+		IsFeatured:     request.IsFeatured,
 		GenreIDs:       request.GenreIDs,
 		Cast:           cast,
 	})

@@ -41,6 +41,7 @@ type UpdateTitleRequest struct {
 	RuntimeMinutes patchField[int32]               `json:"runtime_minutes"`
 	MaturityRating patchField[string]              `json:"maturity_rating"`
 	VideoURL       patchField[string]              `json:"video_url"`
+	IsFeatured     patchField[bool]                `json:"is_featured"`
 	GenreIDs       patchField[[]string]            `json:"genre_ids"`
 	Cast           patchField[[]CreateCastRequest] `json:"cast"`
 	Archived       patchField[bool]                `json:"archived"`
@@ -105,6 +106,7 @@ func (h *AdminHandler) UpdateTitle(c *gin.Context) {
 		RuntimeMinutes: request.RuntimeMinutes.applicationField(),
 		MaturityRating: request.MaturityRating.applicationField(),
 		VideoURL:       request.VideoURL.applicationField(),
+		IsFeatured:     request.IsFeatured.applicationField(),
 		GenreIDs:       request.GenreIDs.applicationField(),
 		Cast:           cast,
 		Archived:       request.Archived.applicationField(),

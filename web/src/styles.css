@@ -91,6 +91,12 @@ a { color: inherit; text-decoration: none; }
 .hero-index { position: absolute; right: clamp(24px, 8vw, 125px); bottom: 74px; display: flex; align-items: center; gap: 9px; color: rgba(225, 224, 248, .7); font-size: 9px; font-weight: 700; letter-spacing: .16em; }
 .hero-index span { color: #f1efff; font-size: 22px; font-weight: 500; letter-spacing: -.04em; }
 .hero-index i { width: 29px; height: 1px; background: rgba(196, 192, 255, .63); }
+.hero-controls { position: absolute; right: clamp(24px, 8vw, 125px); bottom: 29px; display: flex; align-items: center; gap: 11px; }
+.hero-arrow { width: 31px; height: 31px; display: grid; place-items: center; border: 1px solid rgba(226, 225, 248, .29); border-radius: 50%; background: rgba(7, 15, 43, .48); color: #f2f0ff; font-size: 22px; line-height: 1; cursor: pointer; transition: background .18s ease, border-color .18s ease; }
+.hero-arrow:hover { border-color: rgba(196, 192, 255, .72); background: rgba(83, 92, 145, .48); }
+.hero-dots { display: flex; align-items: center; gap: 6px; }
+.hero-dot { width: 7px; height: 7px; padding: 0; border: 0; border-radius: 10px; background: rgba(231, 229, 255, .5); cursor: pointer; transition: width .2s ease, background .2s ease; }
+.hero-dot.active { width: 20px; background: #d3d0ff; }
 
 .catalog-section { max-width: 1540px; margin: 0 auto; padding: 20px clamp(24px, 6vw, 92px) 78px; }
 .catalog-after-hero { padding-top: 7px; }
@@ -446,6 +452,7 @@ a { color: inherit; text-decoration: none; }
 .admin-row-copy strong { overflow: hidden; color: #e7e6f4; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
 .admin-row-copy small { color: #9298b6; font-size: 9px; text-transform: capitalize; }
 .admin-archived-badge { flex: 0 0 auto; padding: 4px 5px; border: 1px solid rgba(255, 194, 154, .22); border-radius: 4px; color: #e8bb9f; font-size: 7px; }
+.admin-featured-badge { flex: 0 0 auto; padding: 4px 5px; border: 1px solid rgba(196, 192, 255, .24); border-radius: 4px; color: #d3d0ff; font-size: 7px; }
 .admin-pagination { justify-content: center; gap: 10px; margin-top: 10px; color: #9da2bd; font-size: 9px; }
 .admin-pagination .button { min-height: 29px; padding: 0 8px; font-size: 9px; }
 .admin-editor { min-height: 460px; padding: clamp(17px, 2.4vw, 30px); }
@@ -468,6 +475,10 @@ a { color: inherit; text-decoration: none; }
 .admin-genre-picker { display: flex; flex-wrap: wrap; gap: 8px; }
 .admin-check { display: inline-flex; align-items: center; gap: 7px; padding: 7px 9px; border: 1px solid rgba(192, 193, 244, .12); border-radius: 6px; background: rgba(7, 15, 43, .37); color: #c4c6dc; font-size: 9px; cursor: pointer; }
 .admin-check input { accent-color: #9290c3; }
+.admin-featured-check { justify-self: start; padding: 10px 12px; }
+.admin-featured-check span { display: grid; gap: 3px; }
+.admin-featured-check strong { color: #e4e2f5; font-size: 10px; }
+.admin-featured-check small { color: #9298b6; font-size: 8px; }
 .admin-check.compact { padding: 0; border: 0; background: none; white-space: nowrap; }
 .admin-credit-row { display: grid; grid-template-columns: minmax(125px, 1.2fr) minmax(90px, .7fr) minmax(115px, 1fr) 63px 25px; align-items: center; gap: 7px; }
 .admin-credit-row .admin-control { min-height: 34px; padding: 0 8px; font-size: 9px; }
@@ -564,6 +575,8 @@ a { color: inherit; text-decoration: none; }
   .hero-kicker { margin-bottom: 11px; font-size: 8px; }
   .hero-caption { margin-top: 19px; }
   .hero-index { display: none; }
+  .hero-controls { right: 23px; bottom: 16px; }
+  .featured-hero { padding-bottom: 77px; }
   .catalog-section { padding: 27px 19px 55px; }
   .profile-page { padding: 30px 19px 55px; }
   .profile-overview { align-items: flex-start; flex-direction: column; padding: 20px; }
@@ -661,6 +674,7 @@ a { color: inherit; text-decoration: none; }
   .card-title { font-size: 11px; }
   .poster-fallback strong { font-size: 19px; }
   .hero { min-height: 435px; padding-right: 18px; padding-left: 18px; }
+  .hero-controls { right: 18px; }
   .detail-hero { padding-right: 14px; padding-left: 14px; }
   .detail-back { left: 14px; }
   .detail-hero-layout { grid-template-columns: 94px minmax(0, 1fr); gap: 12px; }

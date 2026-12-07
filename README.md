@@ -320,7 +320,7 @@ Profile selection is client-held: clients keep the selected profile ID and futur
 - Sorting.
 - Image galleries with source, attribution, and license metadata.
 
-Catalog provides public browse endpoints and admin-only create, update, and delete endpoints for titles and their related genres, people, seasons, episodes, and image metadata. Images are referenced by URL; uploads and object storage are deferred. Titles, seasons, and episodes are archived rather than physically deleted; genres and people can only be deleted when no catalog records reference them. See [Catalog API](docs/CATALOG_API.md) for routes, filters, request bodies, and optional local sample data.
+Catalog provides public browse endpoints and admin-only create, update, and delete endpoints for titles and their related genres, people, seasons, episodes, and image metadata. Admins can mark movies and series as featured for the public home-page slider; the client rotates selected titles every five seconds. Images are referenced by URL; uploads and object storage are deferred. Titles, seasons, and episodes are archived rather than physically deleted; genres and people can only be deleted when no catalog records reference them. See [Catalog API](docs/CATALOG_API.md) for routes, filters, request bodies, and optional local sample data.
 
 ### Phase 6 — Subscription
 - Public subscription-plan listing and account-level subscriptions.
@@ -447,7 +447,7 @@ The OpenAPI 3.1 contract is in [`docs/openapi.yaml`](docs/openapi.yaml), and the
 | Identity | `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `PATCH /auth/me`, `PATCH /auth/me/passwords` | Register/login public; remaining routes require JWT |
 | Admin identity | `GET /admin/me` | JWT + admin role |
 | Profiles | `GET /profiles`, `POST /profiles`, `GET /profiles/{profileId}`, `POST /profiles/{profileId}/select`, `PATCH /profiles/{profileId}`, `DELETE /profiles/{profileId}` | JWT |
-| Public Catalog | `GET /catalog/titles`, `GET /catalog/titles/{titleId}`, `GET /catalog/titles/{titleId}/seasons`, `GET /catalog/seasons/{seasonId}/episodes`, `GET /catalog/genres`, `GET /catalog/people`, `GET /catalog/people/{personId}`, `GET /catalog/{ownerType}/{ownerId}/images` | Public |
+| Public Catalog | `GET /catalog/featured`, `GET /catalog/titles`, `GET /catalog/titles/{titleId}`, `GET /catalog/titles/{titleId}/seasons`, `GET /catalog/seasons/{seasonId}/episodes`, `GET /catalog/genres`, `GET /catalog/people`, `GET /catalog/people/{personId}`, `GET /catalog/{ownerType}/{ownerId}/images` | Public |
 | Reviews | `GET /catalog/titles/{titleId}/reviews`, `GET/POST/PATCH/DELETE /profiles/{profileId}/reviews/{titleId}` | Listing public; profile operations require JWT and profile ownership |
 | Catalog administration | Read/create/update/archive titles, seasons, and episodes; manage genres, people, and images under `/admin/catalog/...` | JWT + admin role |
 | Favorites and Watchlist | `GET/POST /profiles/{profileId}/favorites`, `DELETE /profiles/{profileId}/favorites/{titleId}`, `GET/POST /profiles/{profileId}/watchlist`, `DELETE /profiles/{profileId}/watchlist/{titleId}` | JWT |

@@ -16,6 +16,10 @@ type ListTitlesUseCase interface {
 	Execute(context.Context, application.TitleFilter, application.PageRequest) ([]domain.Title, application.PageMetadata, error)
 }
 
+type ListFeaturedTitlesUseCase interface {
+	Execute(context.Context, int32) ([]domain.Title, error)
+}
+
 type GetTitleUseCase interface {
 	Execute(context.Context, string) (domain.Title, error)
 }
@@ -48,6 +52,7 @@ type Handler struct {
 	getPerson    GetPersonUseCase
 	listSeasons  ListSeasonsUseCase
 	listEpisodes ListEpisodesUseCase
+	listFeatured ListFeaturedTitlesUseCase
 }
 
 func NewHandler(
@@ -58,6 +63,7 @@ func NewHandler(
 	getPerson GetPersonUseCase,
 	listSeasons ListSeasonsUseCase,
 	listEpisodes ListEpisodesUseCase,
+	listFeatured ListFeaturedTitlesUseCase,
 ) *Handler {
 	return &Handler{
 		listTitles:   listTitles,
@@ -67,6 +73,7 @@ func NewHandler(
 		getPerson:    getPerson,
 		listSeasons:  listSeasons,
 		listEpisodes: listEpisodes,
+		listFeatured: listFeatured,
 	}
 }
 
@@ -80,6 +87,7 @@ type TitleResponse struct {
 	MaturityRating *string         `json:"maturity_rating,omitempty"`
 	PosterURL      *string         `json:"poster_url,omitempty"`
 	BackdropURL    *string         `json:"backdrop_url,omitempty"`
+	IsFeatured     bool            `json:"is_featured"`
 	CreatedAt      time.Time       `json:"created_at"`
 	UpdatedAt      time.Time       `json:"updated_at"`
 	Archived       bool            `json:"archived"`
@@ -137,6 +145,10 @@ type ListTitlesResponse struct {
 	Pagination application.PageMetadata `json:"pagination"`
 }
 
+type ListFeaturedTitlesResponse struct {
+	Titles []TitleResponse `json:"titles"`
+}
+
 type ListGenresResponse struct {
 	Genres []GenreResponse `json:"genres"`
 }
@@ -187,6 +199,28 @@ func (h *Handler) ListTitles(c *gin.Context) {
 	}
 
 	response := ListTitlesResponse{Titles: make([]TitleResponse, 0, len(titles)), Pagination: pagination}
+	for _, title := range titles {
+		response.Titles = append(response.Titles, toTitleResponse(title))
+	}
+	c.JSON(http.StatusOK, response)
+}
+
+func (h *Handler) ListFeaturedTitles(c *gin.Context) {
+	var limit int32
+	if value, exists := c.GetQuery("limit"); exists {
+		parsed, err := strconv.ParseInt(value, 10, 32)
+		if err != nil || parsed < 1 || parsed > int64(application.MaxFeaturedTitlesLimit) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "limit must be an integer between 1 and 20"})
+			return
+		}
+		limit = int32(parsed)
+	}
+	titles, err := h.listFeatured.Execute(c.Request.Context(), limit)
+	if err != nil {
+		writeCatalogError(c, err)
+		return
+	}
+	response := ListFeaturedTitlesResponse{Titles: make([]TitleResponse, 0, len(titles))}
 	for _, title := range titles {
 		response.Titles = append(response.Titles, toTitleResponse(title))
 	}
@@ -320,6 +354,7 @@ func toTitleResponse(title domain.Title) TitleResponse {
 		MaturityRating: title.MaturityRating,
 		PosterURL:      title.PosterURL,
 		BackdropURL:    title.BackdropURL,
+		IsFeatured:     title.IsFeatured,
 		CreatedAt:      title.CreatedAt,
 		UpdatedAt:      title.UpdatedAt,
 		Archived:       title.Archived,

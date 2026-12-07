@@ -21,6 +21,7 @@ type UpdateTitleInput struct {
 	RuntimeMinutes PatchField[int32]
 	MaturityRating PatchField[string]
 	VideoURL       PatchField[string]
+	IsFeatured     PatchField[bool]
 	GenreIDs       PatchField[[]string]
 	Cast           PatchField[[]CreateCastInput]
 	Archived       PatchField[bool]
@@ -254,7 +255,7 @@ func (uc *DeletePersonUseCase) Execute(ctx context.Context, id string) error {
 
 func normalizeTitlePatch(input UpdateTitleInput) (UpdateTitleInput, error) {
 	if !input.Title.Set && !input.Description.Set && !input.ReleaseDate.Set && !input.RuntimeMinutes.Set &&
-		!input.MaturityRating.Set && !input.VideoURL.Set && !input.GenreIDs.Set &&
+		!input.MaturityRating.Set && !input.VideoURL.Set && !input.IsFeatured.Set && !input.GenreIDs.Set &&
 		!input.Cast.Set && !input.Archived.Set {
 		return UpdateTitleInput{}, domain.ErrInvalidInput
 	}
@@ -319,6 +320,9 @@ func normalizeTitlePatch(input UpdateTitleInput) (UpdateTitleInput, error) {
 		}
 	}
 	if err := validateArchivedPatch(input.Archived); err != nil {
+		return UpdateTitleInput{}, err
+	}
+	if err := validateArchivedPatch(input.IsFeatured); err != nil {
 		return UpdateTitleInput{}, err
 	}
 	return input, nil

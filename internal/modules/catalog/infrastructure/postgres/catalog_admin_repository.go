@@ -51,6 +51,8 @@ func (r *CatalogRepository) UpdateTitle(
 		MaturityRating:    nullableText(input.MaturityRating.Value),
 		VideoUrlSet:       input.VideoURL.Set,
 		VideoUrl:          nullableText(input.VideoURL.Value),
+		IsFeaturedSet:     input.IsFeatured.Set,
+		IsFeatured:        patchBoolValue(input.IsFeatured),
 		ArchivedSet:       input.Archived.Set,
 		Archived:          patchBoolValue(input.Archived),
 		ID:                parsedID,
@@ -112,6 +114,7 @@ func (r *CatalogRepository) UpdateTitle(
 		textFromString(row.PosterUrl),
 		textFromString(row.BackdropUrl),
 		row.VideoUrl,
+		row.IsFeatured,
 		row.CreatedAt,
 		row.UpdatedAt,
 	)

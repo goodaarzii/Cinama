@@ -3,6 +3,7 @@ package http
 import "github.com/gin-gonic/gin"
 
 func RegisterRoutes(group *gin.RouterGroup, handler *Handler) {
+	group.GET("/featured", handler.ListFeaturedTitles)
 	group.GET("/titles", handler.ListTitles)
 	group.GET("/titles/:titleID", handler.GetTitle)
 	group.GET("/titles/:titleID/seasons", handler.ListSeasons)

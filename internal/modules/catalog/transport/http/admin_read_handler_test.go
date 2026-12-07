@@ -45,6 +45,7 @@ func TestAdminTitleListIncludesVideoAndArchivedFields(t *testing.T) {
 		ReleaseDate: time.Date(2024, time.January, 1, 0, 0, 0, 0, time.UTC),
 		VideoURL:    &streamURL,
 		Archived:    true,
+		IsFeatured:  true,
 	}}}
 	router := gin.New()
 	RegisterAdminRoutes(router.Group("/admin/catalog"), NewAdminHandler(AdminUseCases{ListTitles: list}))
@@ -55,7 +56,7 @@ func TestAdminTitleListIncludesVideoAndArchivedFields(t *testing.T) {
 	if response.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d; body: %s", response.Code, http.StatusOK, response.Body.String())
 	}
-	for _, expected := range []string{`"video_url":"https://media.example/master.m3u8"`, `"archived":true`, `"total_count":1`} {
+	for _, expected := range []string{`"video_url":"https://media.example/master.m3u8"`, `"archived":true`, `"is_featured":true`, `"total_count":1`} {
 		if !strings.Contains(response.Body.String(), expected) {
 			t.Errorf("response missing %s: %s", expected, response.Body.String())
 		}

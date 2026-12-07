@@ -183,6 +183,7 @@ func run() error {
 		catalogapplication.NewGetPersonUseCase(catalogRepository),
 		catalogapplication.NewListSeasonsUseCase(catalogRepository),
 		catalogapplication.NewListEpisodesUseCase(catalogRepository),
+		catalogapplication.NewListFeaturedTitlesUseCase(catalogRepository),
 	)
 	catalogAdminHandler := cataloghttp.NewAdminHandler(cataloghttp.AdminUseCases{
 		ListTitles:    catalogapplication.NewListAdminTitlesUseCase(catalogRepository),

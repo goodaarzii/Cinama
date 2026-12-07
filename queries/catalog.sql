@@ -11,6 +11,7 @@ SELECT
               WHERE ci.title_id = t.id AND ci.image_type = 'poster' AND ci.is_primary LIMIT 1), '')::text AS poster_url,
     COALESCE((SELECT ci.url FROM catalog_images AS ci
               WHERE ci.title_id = t.id AND ci.image_type = 'backdrop' AND ci.is_primary LIMIT 1), '')::text AS backdrop_url,
+    t.is_featured,
     t.created_at,
     t.updated_at
 FROM titles AS t
@@ -55,6 +56,28 @@ WHERE t.archived_at IS NULL
         AND g.slug = sqlc.narg('genre_slug')::text
   ));
 
+-- name: ListFeaturedCatalogTitles :many
+SELECT
+    t.id::text AS id,
+    t.type,
+    t.title,
+    t.description,
+    t.release_date,
+    t.runtime_minutes,
+    t.maturity_rating,
+    COALESCE((SELECT ci.url FROM catalog_images AS ci
+              WHERE ci.title_id = t.id AND ci.image_type = 'poster' AND ci.is_primary LIMIT 1), '')::text AS poster_url,
+    COALESCE((SELECT ci.url FROM catalog_images AS ci
+              WHERE ci.title_id = t.id AND ci.image_type = 'backdrop' AND ci.is_primary LIMIT 1), '')::text AS backdrop_url,
+    t.is_featured,
+    t.created_at,
+    t.updated_at
+FROM titles AS t
+WHERE t.is_featured = TRUE
+  AND t.archived_at IS NULL
+ORDER BY t.updated_at DESC, t.release_date DESC, t.id
+LIMIT sqlc.arg(max_results)::integer;
+
 -- name: GetCatalogTitleByID :one
 SELECT
     id::text AS id,
@@ -68,6 +91,7 @@ SELECT
               WHERE ci.title_id = titles.id AND ci.image_type = 'poster' AND ci.is_primary LIMIT 1), '')::text AS poster_url,
     COALESCE((SELECT ci.url FROM catalog_images AS ci
               WHERE ci.title_id = titles.id AND ci.image_type = 'backdrop' AND ci.is_primary LIMIT 1), '')::text AS backdrop_url,
+    is_featured,
     created_at,
     updated_at
 FROM titles
@@ -83,6 +107,7 @@ SET title = CASE WHEN sqlc.arg(title_set)::boolean THEN sqlc.arg(title)::varchar
     runtime_minutes = CASE WHEN sqlc.arg(runtime_minutes_set)::boolean THEN sqlc.narg(runtime_minutes)::integer ELSE runtime_minutes END,
     maturity_rating = CASE WHEN sqlc.arg(maturity_rating_set)::boolean THEN sqlc.narg(maturity_rating)::varchar ELSE maturity_rating END,
     video_url = CASE WHEN sqlc.arg(video_url_set)::boolean THEN sqlc.narg(video_url)::text ELSE video_url END,
+    is_featured = CASE WHEN sqlc.arg(is_featured_set)::boolean THEN sqlc.arg(is_featured)::boolean ELSE is_featured END,
     archived_at = CASE
         WHEN sqlc.arg(archived_set)::boolean AND sqlc.arg(archived)::boolean THEN COALESCE(archived_at, NOW())
         WHEN sqlc.arg(archived_set)::boolean THEN NULL
@@ -103,6 +128,7 @@ RETURNING
     COALESCE((SELECT ci.url FROM catalog_images AS ci
               WHERE ci.title_id = titles.id AND ci.image_type = 'backdrop' AND ci.is_primary LIMIT 1), '')::text AS backdrop_url,
     video_url,
+    is_featured,
     created_at,
     updated_at,
     archived_at;
@@ -125,7 +151,8 @@ INSERT INTO titles (
     release_date,
     runtime_minutes,
     maturity_rating,
-    video_url
+    video_url,
+    is_featured
 )
 VALUES (
     sqlc.arg(content_type)::varchar,
@@ -134,7 +161,8 @@ VALUES (
     sqlc.arg(release_date)::date,
     sqlc.narg(runtime_minutes)::integer,
     sqlc.narg(maturity_rating)::varchar,
-    sqlc.narg(video_url)::text
+    sqlc.narg(video_url)::text,
+    sqlc.arg(is_featured)::boolean
 )
 RETURNING
     id::text AS id,
@@ -145,6 +173,7 @@ RETURNING
     runtime_minutes,
     maturity_rating,
     video_url,
+    is_featured,
     created_at,
     updated_at;
 
@@ -422,6 +451,7 @@ SELECT
     COALESCE((SELECT ci.url FROM catalog_images AS ci
               WHERE ci.title_id = t.id AND ci.image_type = 'backdrop' AND ci.is_primary LIMIT 1), '')::text AS backdrop_url,
     t.video_url,
+    t.is_featured,
     t.created_at,
     t.updated_at,
     t.archived_at
@@ -458,6 +488,7 @@ SELECT
     COALESCE((SELECT ci.url FROM catalog_images AS ci
               WHERE ci.title_id = t.id AND ci.image_type = 'backdrop' AND ci.is_primary LIMIT 1), '')::text AS backdrop_url,
     t.video_url,
+    t.is_featured,
     t.created_at,
     t.updated_at,
     t.archived_at

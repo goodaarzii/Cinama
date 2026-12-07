@@ -52,7 +52,7 @@ func TestUpdateTitleBindsPartialFieldsAndExplicitClears(t *testing.T) {
 	router := gin.New()
 	RegisterAdminRoutes(router.Group("/admin/catalog"), handler)
 	request := httptest.NewRequest(http.MethodPatch, "/admin/catalog/titles/title-1", strings.NewReader(
-		`{"title":"Arrival","video_url":null,"genre_ids":[],"cast":[],"archived":false}`,
+		`{"title":"Arrival","video_url":null,"is_featured":true,"genre_ids":[],"cast":[],"archived":false}`,
 	))
 	request.Header.Set("Content-Type", "application/json")
 	response := httptest.NewRecorder()
@@ -63,6 +63,9 @@ func TestUpdateTitleBindsPartialFieldsAndExplicitClears(t *testing.T) {
 	}
 	if useCase.calls != 1 || useCase.id != "title-1" || !useCase.input.Title.Set || !useCase.input.Archived.Set || *useCase.input.Archived.Value {
 		t.Fatalf("bound update = %+v, id = %q, calls = %d", useCase.input, useCase.id, useCase.calls)
+	}
+	if !useCase.input.IsFeatured.Set || useCase.input.IsFeatured.Value == nil || !*useCase.input.IsFeatured.Value {
+		t.Fatalf("is_featured should be bound as true: %+v", useCase.input.IsFeatured)
 	}
 	if !useCase.input.VideoURL.Set || useCase.input.VideoURL.Value != nil {
 		t.Fatalf("null video URL should clear it: %+v", useCase.input.VideoURL)

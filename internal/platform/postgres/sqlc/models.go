@@ -121,6 +121,7 @@ type Title struct {
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 	ArchivedAt     pgtype.Timestamptz `json:"archived_at"`
 	VideoUrl       pgtype.Text        `json:"video_url"`
+	IsFeatured     bool               `json:"is_featured"`
 }
 
 type TitleCast struct {

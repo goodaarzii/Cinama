@@ -18,6 +18,7 @@ type CreateTitleInput struct {
 	RuntimeMinutes *int32
 	MaturityRating *string
 	VideoURL       *string
+	IsFeatured     bool
 	GenreIDs       []string
 	Cast           []CreateCastInput
 }

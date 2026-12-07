@@ -20,6 +20,7 @@ type Title struct {
 	PosterURL      *string
 	BackdropURL    *string
 	VideoURL       *string
+	IsFeatured     bool
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
 	Archived       bool

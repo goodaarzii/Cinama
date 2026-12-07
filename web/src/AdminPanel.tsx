@@ -17,6 +17,7 @@ type TitleDraft = {
   runtime_minutes: string;
   maturity_rating: string;
   video_url: string;
+  is_featured: boolean;
 };
 type EpisodeDraft = {
   episode_number: string;
@@ -28,7 +29,7 @@ type EpisodeDraft = {
 };
 
 const emptyTitle: TitleDraft = {
-  type: "movie", title: "", description: "", release_date: "", runtime_minutes: "", maturity_rating: "", video_url: "",
+  type: "movie", title: "", description: "", release_date: "", runtime_minutes: "", maturity_rating: "", video_url: "", is_featured: false,
 };
 const emptyEpisode: EpisodeDraft = {
   episode_number: "1", title: "", description: "", release_date: "", runtime_minutes: "", video_url: "",
@@ -172,6 +173,7 @@ export default function AdminPanel({ token, onBack, onSignOut, onNotify }: Props
         runtime_minutes: title.runtime_minutes?.toString() ?? "",
         maturity_rating: title.maturity_rating ?? "",
         video_url: title.video_url ?? "",
+        is_featured: title.is_featured,
       });
       setSelectedGenres((title.genres ?? []).map((genre) => genre.id));
       setCastDraft((title.cast ?? []).map((member) => ({
@@ -260,6 +262,7 @@ export default function AdminPanel({ token, onBack, onSignOut, onNotify }: Props
           runtime_minutes: titleDraft.type === "movie" ? toOptionalNumber(titleDraft.runtime_minutes) : null,
           maturity_rating: titleDraft.maturity_rating.trim() || null,
           video_url: titleDraft.type === "movie" ? titleDraft.video_url.trim() || null : null,
+          is_featured: titleDraft.is_featured,
           genre_ids: selectedGenres,
           cast,
         });
@@ -275,6 +278,7 @@ export default function AdminPanel({ token, onBack, onSignOut, onNotify }: Props
           runtime_minutes: titleDraft.type === "movie" ? toOptionalNumber(titleDraft.runtime_minutes) : null,
           maturity_rating: titleDraft.maturity_rating.trim() || null,
           video_url: titleDraft.type === "movie" ? titleDraft.video_url.trim() || null : null,
+          is_featured: titleDraft.is_featured,
           genre_ids: selectedGenres,
           cast,
         });
@@ -522,6 +526,7 @@ export default function AdminPanel({ token, onBack, onSignOut, onNotify }: Props
           {loadingTitles ? <p className="admin-muted">Loading catalog…</p> : titles.length ? titles.map((title) => <button key={title.id} className={`admin-title-row ${selectedTitle?.id === title.id ? "selected" : ""}`} onClick={() => void openTitle(title.id)}>
             <span className="admin-row-poster">{title.poster_url ? <img src={title.poster_url} alt="" /> : <span>{title.type === "movie" ? "FILM" : "SERIES"}</span>}</span>
             <span className="admin-row-copy"><strong>{title.title}</strong><small>{title.type} · {title.release_date || "No release date"}</small></span>
+            {title.is_featured && <span className="admin-featured-badge">Featured</span>}
             {title.archived && <span className="admin-archived-badge">Archived</span>}
           </button>) : <div className="admin-empty">No catalog items match.</div>}
         </div>
@@ -539,6 +544,7 @@ export default function AdminPanel({ token, onBack, onSignOut, onNotify }: Props
               <AdminField label="Maturity rating"><input className="admin-control" value={titleDraft.maturity_rating} placeholder="e.g. PG-13" onChange={(event) => setTitleDraft((current) => ({ ...current, maturity_rating: event.target.value }))} /></AdminField>
               {titleDraft.type === "movie" && <AdminField label="Runtime (minutes)"><input className="admin-control" type="number" min="1" value={titleDraft.runtime_minutes} onChange={(event) => setTitleDraft((current) => ({ ...current, runtime_minutes: event.target.value }))} /></AdminField>}
             </div>
+            <label className="admin-check admin-featured-check"><input type="checkbox" checked={titleDraft.is_featured} onChange={(event) => setTitleDraft((current) => ({ ...current, is_featured: event.target.checked }))} /><span><strong>Show in home slider</strong><small>Featured titles rotate automatically every five seconds.</small></span></label>
             <AdminField label="Synopsis"><textarea className="admin-control admin-textarea" rows={4} value={titleDraft.description} onChange={(event) => setTitleDraft((current) => ({ ...current, description: event.target.value }))} /></AdminField>
             {titleDraft.type === "movie" && <AdminField label="HLS / video URL"><input className="admin-control" type="url" placeholder="https://…/master.m3u8" value={titleDraft.video_url} onChange={(event) => setTitleDraft((current) => ({ ...current, video_url: event.target.value }))} /></AdminField>}
 

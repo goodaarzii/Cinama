@@ -10,6 +10,7 @@ The API base URL is `http://localhost:8080/api/v1`.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
+| `GET` | `/catalog/featured` | List titles selected for the home-page slider |
 | `GET` | `/catalog/titles` | Search and browse titles |
 | `GET` | `/catalog/titles/{titleId}` | Title metadata, genres, and cast |
 | `GET` | `/catalog/titles/{titleId}/reviews` | Public rating summary and paginated reviews |
@@ -44,7 +45,9 @@ The API base URL is `http://localhost:8080/api/v1`.
 
 All admin requests use `Authorization: Bearer {{token}}` and `Content-Type: application/json`. Create genres and people first if the title needs them; use their returned IDs in `genre_ids` and `cast[].person_id`. Dates use `YYYY-MM-DD`; image and video links must be absolute `http://` or `https://` URLs. Title creation and its genre/cast links are saved in one transaction.
 
-The React admin workspace is available at `/admin` when using the web client. It supports searchable title editing, genre/cast assignment, primary poster and backdrop URLs, movie stream URLs, series seasons and episode streams, plus separate genre and people maintenance. Its Admin navigation entry is shown for admin accounts; the API still independently enforces the admin role. Archived titles are included in the editor only when its archived filter is enabled. Admin title list query parameters are `q`, `type`, `include_archived`, `page`, and `page_size`.
+The React admin workspace is available at `/admin` when using the web client. It supports searchable title editing, genre/cast assignment, primary poster and backdrop URLs, movie stream URLs, series seasons and episode streams, plus separate genre and people maintenance. Mark a movie or series as **Show in home slider** to include it in the public featured list; the home page automatically advances through featured titles every five seconds. Its Admin navigation entry is shown for admin accounts; the API still independently enforces the admin role. Archived titles are included in the editor only when its archived filter is enabled. Admin title list query parameters are `q`, `type`, `include_archived`, `page`, and `page_size`.
+
+`GET /catalog/featured` returns selected, non-archived movies and series in recently-updated-first order. The `limit` query parameter defaults to `5` and accepts values from `1` to `20`; the web client requests up to `20` so all selected entries can appear in its slider. When no title is selected yet, the home page falls back to the first catalog result.
 
 Example request bodies:
 
@@ -65,6 +68,7 @@ Example request bodies:
   "runtime_minutes":110,
   "maturity_rating":"PG-13",
   "video_url":"https://media.example.com/movie/master.m3u8",
+  "is_featured":true,
   "genre_ids":["<genre-id>"],
   "cast":[{"person_id":"<person-id>","role":"actor","character_name":"Alex","billing_order":1}]
 }
@@ -173,6 +177,14 @@ The titles endpoint accepts these optional query parameters:
 | `page_size` | 1–100 results; defaults to `20` |
 
 Title and people lists return a `pagination` object with `page`, `page_size`, `total_count`, and `total_pages`. Invalid filters or pagination return `400`; unknown IDs return `404`; requesting seasons for a movie returns `400`.
+
+Use the featured slider endpoint to verify the titles selected in the admin panel:
+
+```bash
+curl --location '{{baseUrl}}/catalog/featured'
+```
+
+Set `limit` to return a different number, for example `{{baseUrl}}/catalog/featured?limit=10`. Title creation accepts `is_featured`; title updates accept `is_featured` as a boolean, for example `PATCH /admin/catalog/titles/{titleId}` with `{"is_featured":true}`. Featured results never include video URLs.
 
 ## Sample data IDs
 

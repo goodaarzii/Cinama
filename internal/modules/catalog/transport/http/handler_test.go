@@ -22,6 +22,19 @@ type listTitlesStub struct {
 	err    error
 }
 
+type listFeaturedTitlesStub struct {
+	limit  int32
+	calls  int
+	titles []domain.Title
+	err    error
+}
+
+func (s *listFeaturedTitlesStub) Execute(_ context.Context, limit int32) ([]domain.Title, error) {
+	s.calls++
+	s.limit = limit
+	return s.titles, s.err
+}
+
 func (s *listTitlesStub) Execute(
 	_ context.Context,
 	filter application.TitleFilter,
@@ -100,6 +113,7 @@ func newTestHandler(listTitles ListTitlesUseCase, getTitle GetTitleUseCase) *Han
 		getPersonStub{},
 		listSeasonsStub{},
 		listEpisodesStub{},
+		&listFeaturedTitlesStub{},
 	)
 }
 
@@ -149,6 +163,42 @@ func TestListTitlesBindsFiltersAndReturnsPagination(t *testing.T) {
 	}
 	if result.Pagination.TotalCount != 6 || len(result.Titles) != 1 || result.Titles[0].ReleaseDate != "2016-11-11" {
 		t.Fatalf("response = %+v, want one title, date and pagination", result)
+	}
+}
+
+func TestListFeaturedTitlesBindsLimitAndOmitsStreamURL(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	videoURL := "https://media.example/master.m3u8"
+	featured := &listFeaturedTitlesStub{titles: []domain.Title{{
+		ID:         "title-1",
+		Title:      "Featured Film",
+		IsFeatured: true,
+		VideoURL:   &videoURL,
+	}}}
+	router := gin.New()
+	handler := NewHandler(&listTitlesStub{}, getTitleStub{}, listGenresStub{}, listPeopleStub{}, getPersonStub{}, listSeasonsStub{}, listEpisodesStub{}, featured)
+	RegisterRoutes(router.Group("/catalog"), handler)
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/featured?limit=7", nil))
+
+	if response.Code != http.StatusOK || featured.calls != 1 || featured.limit != 7 {
+		t.Fatalf("status = %d, calls = %d, limit = %d, body = %s", response.Code, featured.calls, featured.limit, response.Body.String())
+	}
+	if !strings.Contains(response.Body.String(), `"is_featured":true`) || strings.Contains(response.Body.String(), "video_url") {
+		t.Fatalf("featured response should mark selected title and omit video URL: %s", response.Body.String())
+	}
+}
+
+func TestListFeaturedTitlesRejectsInvalidLimit(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	featured := &listFeaturedTitlesStub{}
+	router := gin.New()
+	RegisterRoutes(router.Group("/catalog"), NewHandler(&listTitlesStub{}, getTitleStub{}, listGenresStub{}, listPeopleStub{}, getPersonStub{}, listSeasonsStub{}, listEpisodesStub{}, featured))
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/featured?limit=21", nil))
+
+	if response.Code != http.StatusBadRequest || featured.calls != 0 {
+		t.Fatalf("status = %d, calls = %d, body = %s", response.Code, featured.calls, response.Body.String())
 	}
 }
 
@@ -242,6 +292,7 @@ func TestListEpisodesDoesNotExposeVideoURL(t *testing.T) {
 		getPersonStub{},
 		listSeasonsStub{},
 		episodes,
+		&listFeaturedTitlesStub{},
 	)
 	router := gin.New()
 	RegisterRoutes(router.Group("/catalog"), handler)

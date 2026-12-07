@@ -66,6 +66,7 @@ func (r *CatalogRepository) ListTitles(
 			textFromString(row.PosterUrl),
 			textFromString(row.BackdropUrl),
 			pgtype.Text{},
+			row.IsFeatured,
 			row.CreatedAt,
 			row.UpdatedAt,
 		))
@@ -102,9 +103,36 @@ func (r *CatalogRepository) GetTitleByID(
 		textFromString(row.PosterUrl),
 		textFromString(row.BackdropUrl),
 		pgtype.Text{},
+		row.IsFeatured,
 		row.CreatedAt,
 		row.UpdatedAt,
 	), nil
+}
+
+func (r *CatalogRepository) ListFeaturedTitles(ctx context.Context, limit int32) ([]domain.Title, error) {
+	rows, err := r.queries.ListFeaturedCatalogTitles(ctx, limit)
+	if err != nil {
+		return nil, fmt.Errorf("list featured catalog titles: %w", err)
+	}
+	titles := make([]domain.Title, 0, len(rows))
+	for _, row := range rows {
+		titles = append(titles, toDomainTitle(
+			row.ID,
+			row.Type,
+			row.Title,
+			row.Description,
+			row.ReleaseDate,
+			row.RuntimeMinutes,
+			row.MaturityRating,
+			textFromString(row.PosterUrl),
+			textFromString(row.BackdropUrl),
+			pgtype.Text{},
+			row.IsFeatured,
+			row.CreatedAt,
+			row.UpdatedAt,
+		))
+	}
+	return titles, nil
 }
 
 func (r *CatalogRepository) ListGenres(ctx context.Context) ([]domain.Genre, error) {
@@ -348,6 +376,7 @@ func (r *CatalogRepository) CreateTitle(
 		RuntimeMinutes: nullableInt32(input.RuntimeMinutes),
 		MaturityRating: nullableText(input.MaturityRating),
 		VideoUrl:       nullableText(input.VideoURL),
+		IsFeatured:     input.IsFeatured,
 	})
 	if err != nil {
 		return domain.Title{}, mapCatalogWriteError(err)
@@ -399,6 +428,7 @@ func (r *CatalogRepository) CreateTitle(
 		pgtype.Text{},
 		pgtype.Text{},
 		row.VideoUrl,
+		row.IsFeatured,
 		row.CreatedAt,
 		row.UpdatedAt,
 	)
@@ -576,6 +606,7 @@ func toDomainTitle(
 	posterURL pgtype.Text,
 	backdropURL pgtype.Text,
 	videoURL pgtype.Text,
+	isFeatured bool,
 	createdAt pgtype.Timestamptz,
 	updatedAt pgtype.Timestamptz,
 ) domain.Title {
@@ -590,6 +621,7 @@ func toDomainTitle(
 		PosterURL:      nullableString(posterURL),
 		BackdropURL:    nullableString(backdropURL),
 		VideoURL:       nullableString(videoURL),
+		IsFeatured:     isFeatured,
 		CreatedAt:      createdAt.Time,
 		UpdatedAt:      updatedAt.Time,
 	}

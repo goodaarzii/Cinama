@@ -49,6 +49,7 @@ func (r *CatalogRepository) ListAdminTitles(
 			textFromString(row.PosterUrl),
 			textFromString(row.BackdropUrl),
 			row.VideoUrl,
+			row.IsFeatured,
 			row.CreatedAt,
 			row.UpdatedAt,
 		)
@@ -81,6 +82,7 @@ func (r *CatalogRepository) GetAdminTitleByID(ctx context.Context, titleID strin
 		textFromString(row.PosterUrl),
 		textFromString(row.BackdropUrl),
 		row.VideoUrl,
+		row.IsFeatured,
 		row.CreatedAt,
 		row.UpdatedAt,
 	)

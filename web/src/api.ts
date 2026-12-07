@@ -25,6 +25,7 @@ export interface Title {
   maturity_rating?: string;
   poster_url?: string;
   backdrop_url?: string;
+  is_featured: boolean;
   genres?: Genre[];
   cast?: CastMember[];
 }
@@ -240,6 +241,9 @@ export const api = {
       })}`,
     );
   },
+  listFeaturedTitles(limit = 5) {
+    return request<{ titles: Title[] }>(`/catalog/featured${queryString({ limit })}`);
+  },
   listGenres() {
     return request<{ genres: Genre[] }>("/catalog/genres");
   },
@@ -370,6 +374,7 @@ export const api = {
     runtime_minutes?: number | null;
     maturity_rating?: string | null;
     video_url?: string | null;
+    is_featured?: boolean;
     genre_ids: string[];
     cast: AdminCastInput[];
   }) {
