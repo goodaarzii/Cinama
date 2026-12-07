@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { api, ApiError, type Episode, type Genre, type PlaybackSession, type Profile, type Review, type SavedTitle, type Season, type Title, type User } from "./api";
+import { api, ApiError, type Episode, type Genre, type PlaybackSession, type Profile, type Review, type SavedTitle, type Season, type SubscriptionStatus, type Title, type User } from "./api";
 
 type Collection = "favorites" | "watchlist";
-type Page = "discover" | "movies" | "series" | "favorites" | "watchlist";
+type Page = "discover" | "movies" | "series" | "favorites" | "watchlist" | "profile";
 type Intent =
   | { kind: "play"; contentType: "movie" | "episode"; contentID: string; title: string }
   | { kind: "collection"; collection: Collection; titleID: string }
-  | { kind: "library"; collection: Collection };
+  | { kind: "library"; collection: Collection }
+  | { kind: "profile" };
 type Modal = "auth" | "subscribe" | "profiles" | "player" | null;
 
 const tokenStorageKey = "cinama:access-token";
@@ -34,6 +35,8 @@ export default function App() {
   const [favorites, setFavorites] = useState<SavedTitle[]>([]);
   const [watchlist, setWatchlist] = useState<SavedTitle[]>([]);
   const [profiles, setProfiles] = useState<Profile[]>([]);
+  const [subscriptionStatus, setSubscriptionStatus] = useState<SubscriptionStatus | null>(null);
+  const [subscriptionLoading, setSubscriptionLoading] = useState(false);
   const [modal, setModal] = useState<Modal>(null);
   const [intent, setIntent] = useState<Intent | null>(null);
   const [playbackSession, setPlaybackSession] = useState<PlaybackSession | null>(null);
@@ -87,7 +90,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (page === "favorites" || page === "watchlist") {
+    if (page === "favorites" || page === "watchlist" || page === "profile") {
       setLoadingTitles(false);
       return;
     }
@@ -155,6 +158,21 @@ export default function App() {
       active = false;
     };
   }, [detail?.id, detail?.type]);
+
+  useEffect(() => {
+    if (page !== "profile" || !token) {
+      setSubscriptionStatus(null);
+      setSubscriptionLoading(false);
+      return;
+    }
+    let active = true;
+    setSubscriptionLoading(true);
+    api.subscription(token)
+      .then((result) => { if (active) setSubscriptionStatus(result); })
+      .catch(() => { if (active) setSubscriptionStatus(null); })
+      .finally(() => { if (active) setSubscriptionLoading(false); });
+    return () => { active = false; };
+  }, [page, token]);
 
   function showToast(message: string) {
     setToast(message);
@@ -237,6 +255,15 @@ export default function App() {
       }
     }
 
+    if (nextIntent.kind === "profile") {
+      if (selectedProfile) {
+        setPage("profile");
+        return;
+      }
+      await openProfilePicker(nextIntent, authToken);
+      return;
+    }
+
     if (nextIntent.kind === "collection" && selectedProfile) {
       await toggleCollection(nextIntent, authToken, selectedProfile.id);
       return;
@@ -286,6 +313,8 @@ export default function App() {
         await startPlayback(currentIntent, token, selected.id);
       } else if (currentIntent.kind === "collection") {
         await toggleCollection(currentIntent, token, selected.id);
+      } else if (currentIntent.kind === "profile") {
+        setPage("profile");
       } else {
         setPage(currentIntent.collection);
       }
@@ -346,17 +375,27 @@ export default function App() {
     if (!token) return;
     setBusy(true);
     try {
-      await api.activateFreePlan(token);
+      const result = await api.activateFreePlan(token);
+      setSubscriptionStatus({ has_playback_access: true, subscription: result.subscription });
       showToast("Your 30-day demo pass is active");
       const currentIntent = intent;
       if (currentIntent?.kind === "play") await openProfilePicker(currentIntent, token);
-      else setModal(null);
+      else {
+        setModal(null);
+        setIntent(null);
+      }
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
         try {
           const status = await api.subscription(token);
-          if (status.has_playback_access && intent?.kind === "play") {
-            await openProfilePicker(intent, token);
+          setSubscriptionStatus(status);
+          if (status.has_playback_access) {
+            if (intent?.kind === "play") await openProfilePicker(intent, token);
+            else {
+              showToast("Your free demo plan is already active");
+              setModal(null);
+              setIntent(null);
+            }
             return;
           }
         } catch {
@@ -383,6 +422,10 @@ export default function App() {
 
   function selectPage(nextPage: Page) {
     setDetail(null);
+    if (nextPage === "profile") {
+      void beginIntent({ kind: "profile" });
+      return;
+    }
     if (nextPage === "favorites" || nextPage === "watchlist") {
       void beginIntent({ kind: "library", collection: nextPage });
       return;
@@ -414,7 +457,7 @@ export default function App() {
           <NavButton active={page === "discover"} onClick={() => selectPage("discover")}>Discover</NavButton>
           <NavButton active={page === "movies"} onClick={() => selectPage("movies")}>Movies</NavButton>
           <NavButton active={page === "series"} onClick={() => selectPage("series")}>Series</NavButton>
-          <NavButton active={page === "favorites" || page === "watchlist"} onClick={() => selectPage("watchlist")}>My List</NavButton>
+          <NavButton active={page === "profile"} onClick={() => selectPage("profile")}>Profile</NavButton>
         </nav>
         <div className="header-actions">
           <label className="search-box" aria-label="Search movies and series">
@@ -456,6 +499,22 @@ export default function App() {
               } catch (error) { showToast(errorMessage(error)); }
             }
           }} onClose={() => setDetail(null)} onOpenTitle={openTitle} onPlay={(title) => startTitlePlay(title, beginIntent)} onPlayEpisode={(episode) => void beginIntent({ kind: "play", contentType: "episode", contentID: episode.id, title: `${detail.title} · ${episode.title}` })} onSave={(titleID, collection) => void beginIntent({ kind: "collection", titleID, collection })} onSignInToReview={() => { setIntent(null); setModal("auth"); }} onChooseProfile={() => void openProfilePicker(null)} favorites={favorites} watchlist={watchlist} />
+        ) : page === "profile" && user && selectedProfile ? (
+          <ProfileDashboard
+            profile={selectedProfile}
+            user={user}
+            profiles={profiles}
+            favorites={favorites}
+            watchlist={watchlist}
+            subscription={subscriptionStatus}
+            subscriptionLoading={subscriptionLoading}
+            onActivatePlan={() => void activateFreePlan()}
+            onSwitchProfile={() => void openProfilePicker(null)}
+            onBrowse={() => selectPage("discover")}
+            onOpenTitle={openTitle}
+            onPlay={(title) => startTitlePlay(title, beginIntent)}
+            onSave={(titleID, collection) => void beginIntent({ kind: "collection", titleID, collection })}
+          />
         ) : (
           <>
         {page === "discover" && !isFiltering && activeTitle && (
@@ -585,8 +644,157 @@ function NavButton({ active, onClick, children }: { active: boolean; onClick: ()
   return <button className={active ? "nav-link active" : "nav-link"} onClick={onClick}>{children}{active && <span className="nav-indicator" />}</button>;
 }
 
+function ProfileDashboard({
+  profile,
+  user,
+  profiles,
+  favorites,
+  watchlist,
+  subscription,
+  subscriptionLoading,
+  onActivatePlan,
+  onSwitchProfile,
+  onBrowse,
+  onOpenTitle,
+  onPlay,
+  onSave,
+}: {
+  profile: Profile;
+  user: User;
+  profiles: Profile[];
+  favorites: SavedTitle[];
+  watchlist: SavedTitle[];
+  subscription: SubscriptionStatus | null;
+  subscriptionLoading: boolean;
+  onActivatePlan: () => void;
+  onSwitchProfile: () => void;
+  onBrowse: () => void;
+  onOpenTitle: (title: Title) => void;
+  onPlay: (title: Title) => void;
+  onSave: (id: string, collection: Collection) => void;
+}) {
+  const plan = subscription?.subscription;
+  const hasActivePlan = Boolean(subscription?.has_playback_access && plan);
+
+  return <section className="profile-page">
+    <div className="profile-overview">
+      <div className="profile-overview-identity">
+        <span className="profile-avatar profile-avatar-large">{profile.name.slice(0, 1).toUpperCase()}</span>
+        <div>
+          <p className="eyebrow">YOUR CINAMA SPACE</p>
+          <h1>{profile.name}</h1>
+          <p>One profile, its own favourites and watchlist.</p>
+        </div>
+      </div>
+      <button className="button button-glass" onClick={onSwitchProfile}><Icon name="users" size={16} /> Switch profile</button>
+    </div>
+
+    <div className="profile-info-grid">
+      <article className="profile-info-card">
+        <div className="profile-info-heading"><span className="profile-info-icon"><Icon name="user" size={17} /></span><div><p className="eyebrow">SELECTED PROFILE</p><h2>{profile.name}</h2></div></div>
+        <dl>
+          <div><dt>Created</dt><dd>{formatDate(profile.created_at)}</dd></div>
+          <div><dt>Profiles on this account</dt><dd>{profiles.length}</dd></div>
+        </dl>
+      </article>
+      <article className="profile-info-card">
+        <div className="profile-info-heading"><span className="profile-info-icon"><Icon name="users" size={17} /></span><div><p className="eyebrow">ACCOUNT</p><h2>Account details</h2></div></div>
+        <dl>
+          <div><dt>Email</dt><dd>{user.email}</dd></div>
+          <div><dt>Account type</dt><dd>{user.role}</dd></div>
+        </dl>
+      </article>
+    </div>
+
+    <article className="profile-plan-card">
+      <span className="profile-plan-icon"><Icon name="spark" size={20} /></span>
+      <div className="profile-plan-copy">
+        <p className="eyebrow">SUBSCRIPTION PLAN</p>
+        <h2>{hasActivePlan ? plan?.plan.name : "Free Demo Plan"}</h2>
+        <p>Free playback access for 30 days. This is a demo project—no payment details or billing.</p>
+        <div className="profile-plan-perks"><span>Free</span><span>30 days</span><span>No billing</span></div>
+      </div>
+      <div className="profile-plan-action">
+        {subscriptionLoading ? <span className="profile-plan-status">Checking plan…</span> : hasActivePlan ? <>
+          <span className="profile-plan-status profile-plan-status-active"><Icon name="check" size={14} /> Active</span>
+          <small>Access until {plan ? formatDate(plan.ends_at) : "—"}</small>
+        </> : <button className="button button-primary" onClick={onActivatePlan}>Activate free plan <Icon name="arrow" size={15} /></button>}
+      </div>
+    </article>
+
+    <ProfileCollectionRow
+      title="My List"
+      description="Films and series saved for another day."
+      collection="watchlist"
+      titles={watchlist}
+      emptyMessage="Your watchlist is waiting for its first story."
+      onBrowse={onBrowse}
+      onOpenTitle={onOpenTitle}
+      onPlay={onPlay}
+      onSave={onSave}
+      favorites={favorites}
+      watchlist={watchlist}
+    />
+    <ProfileCollectionRow
+      title="Favourites"
+      description="The stories this profile loves most."
+      collection="favorites"
+      titles={favorites}
+      emptyMessage="Favourite a film or series and it will appear here."
+      onBrowse={onBrowse}
+      onOpenTitle={onOpenTitle}
+      onPlay={onPlay}
+      onSave={onSave}
+      favorites={favorites}
+      watchlist={watchlist}
+    />
+  </section>;
+}
+
+function ProfileCollectionRow({
+  title,
+  description,
+  collection,
+  titles,
+  emptyMessage,
+  onBrowse,
+  onOpenTitle,
+  onPlay,
+  onSave,
+  favorites,
+  watchlist,
+}: {
+  title: string;
+  description: string;
+  collection: Collection;
+  titles: SavedTitle[];
+  emptyMessage: string;
+  onBrowse: () => void;
+  onOpenTitle: (title: Title) => void;
+  onPlay: (title: Title) => void;
+  onSave: (id: string, collection: Collection) => void;
+  favorites: SavedTitle[];
+  watchlist: SavedTitle[];
+}) {
+  return <section className="profile-collection-section" aria-label={title}>
+    <div className="profile-collection-heading">
+      <div><p className="eyebrow">{collection === "watchlist" ? "SAVE FOR LATER" : "LOVED STORIES"}</p><h2>{title}<span>{titles.length}</span></h2><p>{description}</p></div>
+      {titles.length > 0 && <span className="profile-collection-hint">Scroll to explore <Icon name="arrow" size={14} /></span>}
+    </div>
+    {titles.length > 0 ? <TitleGrid layout="row" titles={titles} onOpen={onOpenTitle} onPlay={onPlay} onSave={onSave} favorites={favorites} watchlist={watchlist} /> : (
+      <div className="profile-collection-empty"><span className="profile-info-icon"><Icon name={collection === "watchlist" ? "bookmark" : "heart"} size={19} /></span><p>{emptyMessage}</p><button className="button button-outline" onClick={onBrowse}>Explore catalog <Icon name="arrow" size={15} /></button></div>
+    )}
+  </section>;
+}
+
+function formatDate(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+}
+
 function TitleGrid({
   titles,
+  layout = "grid",
   onOpen,
   onPlay,
   onSave,
@@ -594,13 +802,14 @@ function TitleGrid({
   watchlist,
 }: {
   titles: Array<Title | SavedTitle>;
+  layout?: "grid" | "row";
   onOpen: (title: Title) => void;
   onPlay: (title: Title) => void;
   onSave: (id: string, collection: Collection) => void;
   favorites: SavedTitle[];
   watchlist: SavedTitle[];
 }) {
-  return <div className="title-grid">{titles.map((item, index) => {
+  return <div className={layout === "row" ? "title-grid title-grid-row" : "title-grid"}>{titles.map((item, index) => {
     const title = item as Title;
     const isFavorite = favorites.some((saved) => saved.id === title.id);
     const isWatchlisted = watchlist.some((saved) => saved.id === title.id);
