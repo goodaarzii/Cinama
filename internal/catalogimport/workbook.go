@@ -203,6 +203,26 @@ func parsePeople(file *excelize.File) ([]Person, error) {
 			Biography: strings.TrimSpace(cell(row, columns, "biography")),
 		})
 	}
+	if hasSheet(file, "ExistingPeopleRefs") {
+		referenceRows, referenceColumns, err := readSheet(file, "ExistingPeopleRefs", []string{"person_key", "name"})
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range referenceRows {
+			key, err := uuidValue("ExistingPeopleRefs", row.number, "person_key", cell(row, referenceColumns, "person_key"))
+			if err != nil {
+				return nil, err
+			}
+			if err := uniqueKey("ExistingPeopleRefs", row.number, key, keys); err != nil {
+				return nil, err
+			}
+			name, err := requiredValue("ExistingPeopleRefs", row.number, "name", cell(row, referenceColumns, "name"))
+			if err != nil {
+				return nil, err
+			}
+			people = append(people, Person{Key: key, Name: name})
+		}
+	}
 	return people, nil
 }
 
@@ -636,6 +656,15 @@ func readSheet(file *excelize.File, sheet string, requiredHeaders []string) ([]s
 		data = append(data, sheetRow{number: index + 2, cells: cells})
 	}
 	return data, columns, nil
+}
+
+func hasSheet(file *excelize.File, sheet string) bool {
+	for _, name := range file.GetSheetList() {
+		if name == sheet {
+			return true
+		}
+	}
+	return false
 }
 
 func cell(row sheetRow, columns map[string]int, name string) string {

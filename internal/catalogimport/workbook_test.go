@@ -9,12 +9,15 @@ import (
 )
 
 func TestParseWorkbook(t *testing.T) {
-	workbook, err := ParseWorkbook(bytes.NewReader(testWorkbookBytes(t, "10000000-0000-4000-8000-000000000001")))
+	workbook, err := ParseWorkbook(bytes.NewReader(testWorkbookBytes(t, "10000000-0000-4000-8000-000000000001", true)))
 	if err != nil {
 		t.Fatalf("ParseWorkbook() error = %v", err)
 	}
-	if len(workbook.Genres) != 1 || len(workbook.People) != 1 || len(workbook.Titles) != 2 {
+	if len(workbook.Genres) != 1 || len(workbook.People) != 2 || len(workbook.Titles) != 2 {
 		t.Fatalf("unexpected entity counts: genres=%d people=%d titles=%d", len(workbook.Genres), len(workbook.People), len(workbook.Titles))
+	}
+	if workbook.People[1].Key != "20000000-0000-4000-8000-000000000002" || workbook.People[1].Name != "Referenced Person" || len(workbook.Credits) != 2 {
+		t.Fatalf("reference-only person was not parsed for its credit: people=%+v credits=%+v", workbook.People, workbook.Credits)
 	}
 	if workbook.Titles[0].Key != "30000000-0000-4000-8000-000000000001" || workbook.Titles[0].RuntimeMinutes == nil || *workbook.Titles[0].RuntimeMinutes != 100 {
 		t.Fatalf("movie fields were not parsed correctly: %+v", workbook.Titles[0])
@@ -30,6 +33,16 @@ func TestParseWorkbook(t *testing.T) {
 	}
 }
 
+func TestParseWorkbookSupportsMissingExistingPeopleRefsSheet(t *testing.T) {
+	workbook, err := ParseWorkbook(bytes.NewReader(testWorkbookBytes(t, "10000000-0000-4000-8000-000000000001", false)))
+	if err != nil {
+		t.Fatalf("ParseWorkbook() error = %v", err)
+	}
+	if len(workbook.People) != 1 {
+		t.Fatalf("ParseWorkbook() people = %d, want 1 for legacy workbook", len(workbook.People))
+	}
+}
+
 func TestParseWorkbookRejectsUnknownRelationshipKey(t *testing.T) {
 	_, err := ParseWorkbook(bytes.NewReader(testWorkbookBytes(t, "10000000-0000-4000-8000-000000000099")))
 	if err == nil || !strings.Contains(err.Error(), "missing genre key") {
@@ -37,8 +50,9 @@ func TestParseWorkbookRejectsUnknownRelationshipKey(t *testing.T) {
 	}
 }
 
-func testWorkbookBytes(t *testing.T, titleGenreKey string) []byte {
+func testWorkbookBytes(t *testing.T, titleGenreKey string, existingPeopleRefs ...bool) []byte {
 	t.Helper()
+	includeExistingPeopleRefs := len(existingPeopleRefs) > 0 && existingPeopleRefs[0]
 
 	file := excelize.NewFile()
 	if err := file.SetSheetName("Sheet1", "Genres"); err != nil {
@@ -88,6 +102,16 @@ func testWorkbookBytes(t *testing.T, titleGenreKey string) []byte {
 			name: "Videos",
 			rows: [][]string{{"owner_type", "owner_key", "video_url", "stream_format", "source_page", "license_permission_details"}, {"movie", "30000000-0000-4000-8000-000000000001", "", "HLS", "", ""}},
 		},
+	}
+	if includeExistingPeopleRefs {
+		sheets = append(sheets, struct {
+			name string
+			rows [][]string
+		}{
+			name: "ExistingPeopleRefs",
+			rows: [][]string{{"person_key", "name", "source_workbook", "import_action"}, {"20000000-0000-4000-8000-000000000002", "Referenced Person", "Existing workbook / People", "reuse_existing_person_do_not_create"}},
+		})
+		sheets[4].rows = append(sheets[4].rows, []string{"30000000-0000-4000-8000-000000000001", "20000000-0000-4000-8000-000000000002", "director", "", "2"})
 	}
 
 	for index, sheet := range sheets {

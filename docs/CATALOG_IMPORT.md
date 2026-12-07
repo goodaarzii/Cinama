@@ -6,6 +6,8 @@ The command `cmd/catalog-import` imports the workbook's catalog sheets directly 
 
 From GoLand's Terminal at the project root, first preview the import. Without `--apply`, the importer executes the full transaction and rolls it back, so this is a real database validation without persisting rows:
 
+Make sure pending migrations are applied first with `task migrate:up`.
+
 ```powershell
 task catalog:import -- --file "C:\Users\ASUS\Downloads\Cinama_Catalog_Import_Workbook.xlsx"
 ```
@@ -16,7 +18,7 @@ Review the counts and UUID mappings printed by the dry run. If they look right, 
 task catalog:import -- --file "C:\Users\ASUS\Downloads\Cinama_Catalog_Import_Workbook.xlsx" --apply
 ```
 
-The import order is genres, people, titles, title/genre links, credits, seasons, episodes, images, then video URLs. It preserves workbook UUIDs for inserted people, titles, seasons, and episodes. Genres are matched by their unique slug: if a slug already exists, that database genre is reused and its ID is reported, so dependent links point to the existing genre rather than creating a duplicate. This project database already has `Drama` and `Science Fiction`, so those two workbook keys will map to the existing genre IDs.
+The import order is genres, people, titles, title/genre links, credits, seasons, episodes, images, then video URLs. It preserves workbook UUIDs for inserted people, titles, seasons, and episodes. If present, `ExistingPeopleRefs` rows are imported as people too, so credit relationships still work when the earlier catalog data is absent. Genres are matched by their unique slug: if a slug already exists, that database genre is reused and its ID is reported, so dependent links point to the existing genre rather than creating a duplicate.
 
 The importer is repeatable and non-destructive to unrelated catalog rows: it does not truncate tables or delete existing data. It updates rows with matching workbook IDs and adds missing relationships. Empty image and video URLs are skipped; populated image URLs and their metadata are imported, and video URLs are saved on movies or episodes. The workbook's video `source_page` and `license_permission_details` fields are not stored by the current Catalog schema. `AdminSetup` and `Sources` are reference-only sheets and are not imported.
 
