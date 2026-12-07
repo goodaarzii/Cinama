@@ -9,6 +9,7 @@ import (
 	libraryhttp "github.com/goodaarzii/Cinama/internal/modules/library/transport/http"
 	playbackhttp "github.com/goodaarzii/Cinama/internal/modules/playback/transport/http"
 	profileshttp "github.com/goodaarzii/Cinama/internal/modules/profiles/transport/http"
+	reviewshttp "github.com/goodaarzii/Cinama/internal/modules/reviews/transport/http"
 	subscriptionhttp "github.com/goodaarzii/Cinama/internal/modules/subscription/transport/http"
 )
 
@@ -27,6 +28,7 @@ func NewRouter(
 	catalogAdminHandler *cataloghttp.AdminHandler,
 	catalogImageHandler *cataloghttp.ImageHandler,
 	catalogAdminImageHandler *cataloghttp.AdminImageHandler,
+	reviewsHandler *reviewshttp.Handler,
 	tokenVerifier TokenVerifier,
 	userRoles identityhttp.UserRoleReader,
 ) *gin.Engine {
@@ -63,6 +65,7 @@ func NewRouter(
 	profiles := api.Group("/profiles")
 	profileshttp.RegisterRoutes(profiles, profilesHandler, tokenVerifier)
 	libraryhttp.RegisterRoutes(profiles, libraryHandler, tokenVerifier)
+	reviewshttp.RegisterProfileRoutes(profiles, reviewsHandler, tokenVerifier)
 
 	subscriptions := api.Group("/subscriptions")
 	subscriptionhttp.RegisterRoutes(subscriptions, subscriptionHandler, tokenVerifier)
@@ -74,6 +77,7 @@ func NewRouter(
 	catalog := api.Group("/catalog")
 	cataloghttp.RegisterRoutes(catalog, catalogHandler)
 	cataloghttp.RegisterImageRoutes(catalog, catalogImageHandler)
+	reviewshttp.RegisterPublicRoutes(catalog, reviewsHandler)
 
 	return router
 }

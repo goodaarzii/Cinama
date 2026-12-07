@@ -21,6 +21,9 @@ import (
 	playbackdomain "github.com/goodaarzii/Cinama/internal/modules/playback/domain"
 	playbackpostgres "github.com/goodaarzii/Cinama/internal/modules/playback/infrastructure/postgres"
 	profilespostgres "github.com/goodaarzii/Cinama/internal/modules/profiles/infrastructure/postgres"
+	reviewsapplication "github.com/goodaarzii/Cinama/internal/modules/reviews/application"
+	reviewsdomain "github.com/goodaarzii/Cinama/internal/modules/reviews/domain"
+	reviewspostgres "github.com/goodaarzii/Cinama/internal/modules/reviews/infrastructure/postgres"
 	subscriptionapplication "github.com/goodaarzii/Cinama/internal/modules/subscription/application"
 	subscriptionpostgres "github.com/goodaarzii/Cinama/internal/modules/subscription/infrastructure/postgres"
 	postgresplatform "github.com/goodaarzii/Cinama/internal/platform/postgres"
@@ -46,6 +49,7 @@ func TestAdminCatalogAndPlaybackAgainstPostgres(t *testing.T) {
 	subscriptions := subscriptionpostgres.NewSubscriptionRepository(pool, queries)
 	catalog := catalogpostgres.NewCatalogRepository(pool, queries)
 	playback := playbackpostgres.NewPlaybackRepository(queries)
+	reviews := reviewspostgres.NewReviewRepository(queries)
 
 	user, err := users.Create(ctx, fmt.Sprintf("ci-%d@example.test", time.Now().UnixNano()), "integration-test-hash")
 	if err != nil {
@@ -119,6 +123,33 @@ func TestAdminCatalogAndPlaybackAgainstPostgres(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create integration profile: %v", err)
 	}
+	createReview := reviewsapplication.NewCreateReviewUseCase(reviews)
+	review, err := createReview.Execute(ctx, user.ID, profile.ID, titleID, 5, "A useful integration review.")
+	if err != nil || review.Rating != 5 {
+		t.Fatalf("create integration review = %+v, error = %v", review, err)
+	}
+	if _, err := createReview.Execute(ctx, user.ID, profile.ID, titleID, 4, "Duplicate."); !errors.Is(err, reviewsdomain.ErrReviewAlreadyExists) {
+		t.Fatalf("duplicate review error = %v, want %v", err, reviewsdomain.ErrReviewAlreadyExists)
+	}
+	getOwnReview := reviewsapplication.NewGetOwnReviewUseCase(reviews)
+	if _, err := getOwnReview.Execute(ctx, user.ID, "00000000-0000-4000-8000-000000000000", titleID); !errors.Is(err, reviewsdomain.ErrProfileNotFound) {
+		t.Fatalf("review for unowned profile error = %v, want %v", err, reviewsdomain.ErrProfileNotFound)
+	}
+	reviewList, err := reviewsapplication.NewListReviewsUseCase(reviews).Execute(ctx, titleID, 1, 10)
+	if err != nil || reviewList.ReviewCount != 1 || reviewList.AverageRating != 5 {
+		t.Fatalf("review list = %+v, error = %v", reviewList, err)
+	}
+	updatedReview, err := reviewsapplication.NewUpdateReviewUseCase(reviews).Execute(ctx, user.ID, profile.ID, titleID, 4, "Updated review.")
+	if err != nil || updatedReview.Rating != 4 || updatedReview.Body != "Updated review." {
+		t.Fatalf("update review = %+v, error = %v", updatedReview, err)
+	}
+	if err := reviewsapplication.NewDeleteReviewUseCase(reviews).Execute(ctx, user.ID, profile.ID, titleID); err != nil {
+		t.Fatalf("delete integration review: %v", err)
+	}
+	if _, err := getOwnReview.Execute(ctx, user.ID, profile.ID, titleID); !errors.Is(err, reviewsdomain.ErrReviewNotFound) {
+		t.Fatalf("get deleted review error = %v, want %v", err, reviewsdomain.ErrReviewNotFound)
+	}
+
 	startSession := playbackapplication.NewStartSessionUseCase(
 		playbackpostgres.NewProfileOwnershipAdapter(profiles),
 		subscriptionapplication.NewCheckPlaybackEntitlementUseCase(subscriptions),

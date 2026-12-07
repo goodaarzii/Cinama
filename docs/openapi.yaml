@@ -4,7 +4,7 @@ info:
   version: 1.0.0
   description: >-
     API for identity, profiles, catalog browsing and administration, subscriptions,
-    profile collections, and authorized demo playback. Catalog reads are public;
+    profile collections, title reviews, and authorized demo playback. Catalog reads are public;
     account and admin routes are protected as indicated.
 servers:
   - url: http://localhost:8080
@@ -14,6 +14,7 @@ tags:
   - name: Identity
   - name: Profiles
   - name: Catalog
+  - name: Reviews
   - name: Catalog administration
   - name: Favorites and Watchlist
   - name: Subscriptions
@@ -313,6 +314,88 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Title' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/catalog/titles/{titleId}/reviews:
+    parameters:
+      - $ref: '#/components/parameters/TitleId'
+    get:
+      tags: [Reviews]
+      summary: List public title reviews and rating summary
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: page_size, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 10 } }
+      responses:
+        '200':
+          description: Average rating, review count, and a page of reviews.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReviewList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/profiles/{profileId}/reviews/{titleId}:
+    parameters:
+      - $ref: '#/components/parameters/ProfileId'
+      - $ref: '#/components/parameters/TitleId'
+    get:
+      tags: [Reviews]
+      summary: Get the authenticated profile's review
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: The profile's review for this title.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Review' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Reviews]
+      summary: Create one review for this profile and title
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReviewRequest' }
+      responses:
+        '201':
+          description: Review created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Review' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    patch:
+      tags: [Reviews]
+      summary: Update the authenticated profile's review
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReviewRequest' }
+      responses:
+        '200':
+          description: Review updated.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Review' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Reviews]
+      summary: Delete the authenticated profile's review
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Review deleted.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuccessResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
   /api/v1/catalog/titles/{titleId}/seasons:
     parameters:
@@ -1200,6 +1283,32 @@ components:
         role: { type: string }
         character_name: { type: [string, 'null'] }
         billing_order: { type: integer }
+    Review:
+      type: object
+      required: [id, title_id, profile_id, profile_name, rating, body, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        title_id: { type: string, format: uuid }
+        profile_id: { type: string, format: uuid }
+        profile_name: { type: string }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        body: { type: string, maxLength: 2000 }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    ReviewList:
+      type: object
+      required: [average_rating, review_count, reviews, pagination]
+      properties:
+        average_rating: { type: number, format: double, minimum: 0, maximum: 5 }
+        review_count: { type: integer }
+        reviews: { type: array, items: { $ref: '#/components/schemas/Review' } }
+        pagination: { $ref: '#/components/schemas/Pagination' }
+    ReviewRequest:
+      type: object
+      required: [rating]
+      properties:
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        body: { type: string, maxLength: 2000, default: '' }
     Person:
       type: object
       required: [id, name, biography]

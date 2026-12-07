@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { api, ApiError, type Episode, type Genre, type PlaybackSession, type Profile, type SavedTitle, type Season, type Title, type User } from "./api";
+import { api, ApiError, type Episode, type Genre, type PlaybackSession, type Profile, type Review, type SavedTitle, type Season, type Title, type User } from "./api";
 
 type Collection = "favorites" | "watchlist";
 type Page = "discover" | "movies" | "series" | "favorites" | "watchlist";
@@ -164,6 +164,7 @@ export default function App() {
   function openTitle(title: Title) {
     setDetailLoading(true);
     setDetail(title);
+    window.scrollTo({ top: 0, behavior: "smooth" });
     api.getTitle(title.id)
       .then(setDetail)
       .catch((error: unknown) => showToast(errorMessage(error)))
@@ -381,6 +382,7 @@ export default function App() {
   }
 
   function selectPage(nextPage: Page) {
+    setDetail(null);
     if (nextPage === "favorites" || nextPage === "watchlist") {
       void beginIntent({ kind: "library", collection: nextPage });
       return;
@@ -392,6 +394,7 @@ export default function App() {
   }
 
   function handleSearch(value: string) {
+    setDetail(null);
     setSearch(value);
     setActivePage(1);
     setTitles([]);
@@ -442,6 +445,19 @@ export default function App() {
       <main>
         <div className="demo-banner"><span className="demo-dot" /> A little cinema, a lot of learning <span className="demo-divider">·</span> <strong>Demo project</strong></div>
 
+        {detail ? (
+          <TitleDetails key={detail.id} title={detail} token={token} profile={selectedProfile} loading={detailLoading || seasonsLoading} seasons={seasons} episodesBySeason={episodesBySeason} expandedSeason={expandedSeason} onExpandSeason={async (season) => {
+            if (expandedSeason === season.id) { setExpandedSeason(null); return; }
+            setExpandedSeason(season.id);
+            if (!episodesBySeason[season.id]) {
+              try {
+                const result = await api.listEpisodes(season.id);
+                setEpisodesBySeason((current) => ({ ...current, [season.id]: result.episodes }));
+              } catch (error) { showToast(errorMessage(error)); }
+            }
+          }} onClose={() => setDetail(null)} onPlay={(title) => startTitlePlay(title, beginIntent)} onPlayEpisode={(episode) => void beginIntent({ kind: "play", contentType: "episode", contentID: episode.id, title: `${detail.title} · ${episode.title}` })} onSave={(titleID, collection) => void beginIntent({ kind: "collection", titleID, collection })} onSignInToReview={() => { setIntent(null); setModal("auth"); }} onChooseProfile={() => void openProfilePicker(null)} favorites={favorites} watchlist={watchlist} />
+        ) : (
+          <>
         {page === "discover" && !isFiltering && activeTitle && (
           <section className="hero" style={activeTitle.backdrop_url ? { backgroundImage: `linear-gradient(90deg, rgba(7,15,43,.98) 0%, rgba(7,15,43,.84) 38%, rgba(7,15,43,.22) 100%), linear-gradient(0deg, #070f2b 0%, transparent 36%), url("${safeCssURL(activeTitle.backdrop_url)}")` } : undefined}>
             <div className="hero-content">
@@ -506,20 +522,11 @@ export default function App() {
             </>
           )}
         </section>
+          </>
+        )}
       </main>
 
       <footer className="footer"><BrandLogo compact /><span>Made for movie nights, built as a learning project.</span><a href="http://localhost:8080/docs" target="_blank" rel="noreferrer">API docs <Icon name="external" size={13} /></a></footer>
-
-      {detail && <TitleDetails title={detail} loading={detailLoading || seasonsLoading} seasons={seasons} episodesBySeason={episodesBySeason} expandedSeason={expandedSeason} onExpandSeason={async (season) => {
-        if (expandedSeason === season.id) { setExpandedSeason(null); return; }
-        setExpandedSeason(season.id);
-        if (!episodesBySeason[season.id]) {
-          try {
-            const result = await api.listEpisodes(season.id);
-            setEpisodesBySeason((current) => ({ ...current, [season.id]: result.episodes }));
-          } catch (error) { showToast(errorMessage(error)); }
-        }
-      }} onClose={() => setDetail(null)} onPlay={(title) => startTitlePlay(title, beginIntent)} onPlayEpisode={(episode) => void beginIntent({ kind: "play", contentType: "episode", contentID: episode.id, title: `${detail.title} · ${episode.title}` })} onSave={(titleID, collection) => void beginIntent({ kind: "collection", titleID, collection })} favorites={favorites} watchlist={watchlist} />}
 
       {modal === "auth" && <AuthDialog onClose={() => { setModal(null); setIntent(null); }} onAuthenticated={handleAuthenticated} />}
       {modal === "subscribe" && <SubscribeDialog busy={busy} onClose={() => { setModal(null); setIntent(null); }} onActivate={() => void activateFreePlan()} />}
@@ -627,6 +634,8 @@ function TitleSkeletons() {
 
 function TitleDetails({
   title,
+  token,
+  profile,
   loading,
   seasons,
   episodesBySeason,
@@ -636,10 +645,14 @@ function TitleDetails({
   onPlay,
   onPlayEpisode,
   onSave,
+  onSignInToReview,
+  onChooseProfile,
   favorites,
   watchlist,
 }: {
   title: Title;
+  token: string | null;
+  profile: Profile | null;
   loading: boolean;
   seasons: Season[];
   episodesBySeason: Record<string, Episode[]>;
@@ -649,20 +662,27 @@ function TitleDetails({
   onPlay: (title: Title) => void;
   onPlayEpisode: (episode: Episode) => void;
   onSave: (titleID: string, collection: Collection) => void;
+  onSignInToReview: () => void;
+  onChooseProfile: () => void;
   favorites: SavedTitle[];
   watchlist: SavedTitle[];
 }) {
+  const [activeTab, setActiveTab] = useState<"details" | "reviews">("details");
   const isFavorite = favorites.some((item) => item.id === title.id);
   const isWatchlisted = watchlist.some((item) => item.id === title.id);
-  return <div className="overlay detail-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-    <section className="detail-dialog" role="dialog" aria-modal="true" aria-label={`${title.title} details`}>
-      <button className="dialog-close" onClick={onClose} aria-label="Close details"><Icon name="close" size={19} /></button>
-      <div className="detail-backdrop" style={title.backdrop_url ? { backgroundImage: `linear-gradient(0deg, #10152f 0%, rgba(16,21,47,.3) 68%), url("${safeCssURL(title.backdrop_url)}")` } : undefined}>
-        {!title.backdrop_url && title.poster_url && <img src={title.poster_url} alt="" onError={(event) => { event.currentTarget.style.display = "none"; }} />}
-        <div className="detail-backdrop-content"><div className="hero-kicker"><span className="kicker-line" /> CINAMA COLLECTION</div><h2>{title.title}</h2></div>
-      </div>
-      <div className="detail-body">
-        <div className="detail-main">
+  const backdropURL = title.backdrop_url || title.poster_url;
+  useEffect(() => setActiveTab("details"), [title.id]);
+  return <article className="detail-page" aria-label={`${title.title} details`}>
+    <section className="detail-hero" style={backdropURL ? { backgroundImage: `linear-gradient(90deg, rgba(7,15,43,.93) 0%, rgba(7,15,43,.74) 50%, rgba(7,15,43,.42) 100%), linear-gradient(0deg, #10152f 0%, rgba(16,21,47,.08) 72%), url("${safeCssURL(backdropURL)}")` } : undefined}>
+      <button className="button button-glass detail-back" onClick={onClose}><Icon name="chevron" size={15} /><span>Back to browse</span></button>
+      <div className="detail-hero-layout">
+        <div className="detail-poster">
+          <PosterFallback title={title.title} type={title.type} />
+          {title.poster_url && <img src={title.poster_url} alt={`${title.title} poster`} onError={(event) => event.currentTarget.remove()} />}
+        </div>
+        <div className="detail-copy">
+          <p className="hero-kicker"><span className="kicker-line" /> CINAMA COLLECTION</p>
+          <h1>{title.title}</h1>
           <div className="detail-meta">
             <span className="content-tag">{title.type === "movie" ? "FILM" : "SERIES"}</span>
             {releaseYear(title.release_date) && <span>{releaseYear(title.release_date)}</span>}
@@ -676,8 +696,16 @@ function TitleDetails({
             <button className={isWatchlisted ? "button button-glass is-saved" : "button button-glass"} onClick={() => onSave(title.id, "watchlist")}><Icon name="bookmark" size={16} fill={isWatchlisted} /> {isWatchlisted ? "In watchlist" : "Watchlist"}</button>
           </div>
           {title.genres && title.genres.length > 0 && <div className="detail-genres">{title.genres.map((genre) => <span className="detail-genre" key={genre.id}>{genre.name}</span>)}</div>}
-          {title.cast && title.cast.length > 0 && <div className="cast-section"><p className="eyebrow">CAST &amp; CREW</p><div className="cast-list">{title.cast.slice(0, 8).map((member) => <div className="cast-person" key={`${member.person_id}-${member.role}`}><span className="cast-avatar">{member.name.slice(0, 1).toUpperCase()}</span><span><strong>{member.name}</strong><small>{member.character_name || member.role}</small></span></div>)}</div></div>}
         </div>
+      </div>
+    </section>
+    <div className="detail-body">
+      <div className="detail-tabs" role="tablist" aria-label={`${title.title} information`}>
+        <button className={activeTab === "details" ? "detail-tab active" : "detail-tab"} role="tab" aria-selected={activeTab === "details"} onClick={() => setActiveTab("details")}>Details</button>
+        <button className={activeTab === "reviews" ? "detail-tab active" : "detail-tab"} role="tab" aria-selected={activeTab === "reviews"} onClick={() => setActiveTab("reviews")}>Reviews</button>
+      </div>
+      {activeTab === "details" ? <section className="detail-tab-panel" role="tabpanel" aria-label="Details">
+        {title.cast && title.cast.length > 0 && <div className="cast-section"><p className="eyebrow">CAST &amp; CREW</p><div className="cast-list">{title.cast.slice(0, 8).map((member) => <div className="cast-person" key={`${member.person_id}-${member.role}`}><span className="cast-avatar">{member.name.slice(0, 1).toUpperCase()}</span><span><strong>{member.name}</strong><small>{member.character_name || member.role}</small></span></div>)}</div></div>}
         {title.type === "series" && <div className="episodes-section"><div className="episodes-heading"><div><p className="eyebrow">THE EPISODES</p><h3>Choose where to begin</h3></div><span className="season-count">{seasons.length} {seasons.length === 1 ? "season" : "seasons"}</span></div>
           {loading && <div className="episode-loading"><span className="spinner" /> Loading episodes…</div>}
           {!loading && seasons.length === 0 && <p className="muted-copy">No episodes have been added to this series yet.</p>}
@@ -686,8 +714,164 @@ function TitleDetails({
             {expandedSeason === season.id && <div className="episode-list">{episodesBySeason[season.id] ? episodesBySeason[season.id].map((episode) => <article className="episode-row" key={episode.id}><span className="episode-number">{String(episode.episode_number).padStart(2, "0")}</span><div className="episode-copy"><strong>{episode.title}</strong><p>{episode.description || "An episode from this series."}</p><small>{episode.runtime_minutes ? `${episode.runtime_minutes} min` : "Episode"}</small></div><button className="episode-play" onClick={() => onPlayEpisode(episode)} aria-label={`Play ${episode.title}`}><Icon name="play" size={15} fill /></button></article>) : <div className="episode-loading"><span className="spinner" /> Loading…</div>}</div>}
           </div>)}
         </div>}
+        {!title.cast?.length && title.type !== "series" && <p className="muted-copy detail-empty-copy">More details will be added soon.</p>}
+      </section> : <section className="detail-tab-panel" role="tabpanel" aria-label="Reviews">
+        <ReviewsPanel titleID={title.id} token={token} profile={profile} onSignIn={onSignInToReview} onChooseProfile={onChooseProfile} />
+      </section>}
+    </div>
+  </article>;
+}
+
+function ReviewsPanel({ titleID, token, profile, onSignIn, onChooseProfile }: {
+  titleID: string;
+  token: string | null;
+  profile: Profile | null;
+  onSignIn: () => void;
+  onChooseProfile: () => void;
+}) {
+  const [reviews, setReviews] = useState<Review[]>([]);
+  const [averageRating, setAverageRating] = useState(0);
+  const [reviewCount, setReviewCount] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [page, setPage] = useState(1);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [ownReview, setOwnReview] = useState<Review | null>(null);
+  const [ownLoading, setOwnLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [rating, setRating] = useState(5);
+  const [body, setBody] = useState("");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    api.listReviews(titleID, page)
+      .then((result) => {
+        if (!active) return;
+        setError("");
+        setReviews((current) => page === 1 ? result.reviews : [...current, ...result.reviews]);
+        setAverageRating(result.average_rating);
+        setReviewCount(result.review_count);
+        setTotalPages(result.pagination.total_pages);
+      })
+      .catch((requestError: unknown) => {
+        if (active) setError(errorMessage(requestError));
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [titleID, page, reloadKey]);
+
+  useEffect(() => {
+    let active = true;
+    if (!token || !profile) {
+      setOwnReview(null);
+      setOwnLoading(false);
+      setComposerOpen(false);
+      return () => { active = false; };
+    }
+    setOwnReview(null);
+    setComposerOpen(false);
+    setOwnLoading(true);
+    api.getOwnReview(token, profile.id, titleID)
+      .then((review) => {
+        if (!active) return;
+        setError("");
+        setOwnReview(review);
+      })
+      .catch((requestError: unknown) => {
+        if (!active) return;
+        if (requestError instanceof ApiError && requestError.status === 404) setOwnReview(null);
+        else setError(errorMessage(requestError));
+      })
+      .finally(() => { if (active) setOwnLoading(false); });
+    return () => { active = false; };
+  }, [token, profile?.id, titleID]);
+
+  function openComposer() {
+    setRating(ownReview?.rating ?? 5);
+    setBody(ownReview?.body ?? "");
+    setError("");
+    setComposerOpen(true);
+  }
+
+  async function submitReview(event: FormEvent) {
+    event.preventDefault();
+    if (!token || !profile) return;
+    setSubmitting(true);
+    setError("");
+    try {
+      const saved = ownReview
+        ? await api.updateReview(token, profile.id, titleID, rating, body)
+        : await api.createReview(token, profile.id, titleID, rating, body);
+      setOwnReview(saved);
+      setComposerOpen(false);
+      setReviews([]);
+      setPage(1);
+      setReloadKey((current) => current + 1);
+    } catch (requestError) {
+      setError(errorMessage(requestError));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function deleteOwnReview() {
+    if (!token || !profile) return;
+    setSubmitting(true);
+    setError("");
+    try {
+      await api.deleteReview(token, profile.id, titleID);
+      setOwnReview(null);
+      setComposerOpen(false);
+      setReviews([]);
+      setPage(1);
+      setReloadKey((current) => current + 1);
+    } catch (requestError) {
+      setError(errorMessage(requestError));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return <div className="reviews-panel">
+    <div className="reviews-heading">
+      <div><p className="eyebrow">COMMUNITY REVIEWS</p><h2>What viewers think</h2></div>
+      <div className="review-summary" aria-label={reviewCount ? `${averageRating.toFixed(1)} out of 5 from ${reviewCount} reviews` : "No reviews yet"}>
+        <span className="review-summary-star">★</span><strong>{reviewCount ? averageRating.toFixed(1) : "—"}</strong><small>{reviewCount} {reviewCount === 1 ? "review" : "reviews"}</small>
       </div>
-    </section>
+    </div>
+
+    {token ? profile ? <div className="review-own-actions">
+      <span>{ownLoading ? "Checking your review…" : ownReview ? `Reviewing as ${profile.name}` : `Share your thoughts as ${profile.name}`}</span>
+      {!ownLoading && <div className="review-own-buttons">
+        <button className="button button-glass" onClick={openComposer}>{ownReview ? "Edit your review" : "Write a review"}</button>
+        {ownReview && <button className="review-delete" onClick={() => void deleteOwnReview()} disabled={submitting}>Delete</button>}
+      </div>}
+    </div> : <div className="review-auth-callout"><span>Choose a profile to write a review.</span><button className="button button-glass" onClick={onChooseProfile}>Choose profile</button></div>
+      : <div className="review-auth-callout"><span>Sign in to share your review.</span><button className="button button-glass" onClick={onSignIn}>Sign in</button></div>}
+
+    {composerOpen && <form className="review-composer" onSubmit={(event) => void submitReview(event)}>
+      <div className="review-composer-heading"><strong>{ownReview ? "Edit your review" : "Write a review"}<small>One review per profile for each title.</small></strong><button type="button" className="icon-button" onClick={() => setComposerOpen(false)} aria-label="Close review form"><Icon name="close" size={17} /></button></div>
+      <div className="rating-picker" role="radiogroup" aria-label="Your rating">
+        {Array.from({ length: 5 }, (_, index) => {
+          const value = index + 1;
+          return <button key={value} type="button" role="radio" aria-checked={rating === value} aria-label={`${value} out of 5 stars`} className={value <= rating ? "rating-star selected" : "rating-star"} onClick={() => setRating(value)}>★</button>;
+        })}
+      </div>
+      <label className="review-body-label">Your thoughts<textarea maxLength={2000} value={body} onChange={(event) => setBody(event.target.value)} placeholder="What stayed with you after watching?" rows={4} /></label>
+      <div className="review-composer-footer"><small>{body.length}/2000</small><button className="button button-primary" disabled={submitting}>{submitting ? "Saving…" : ownReview ? "Save changes" : "Post review"}</button></div>
+    </form>}
+
+    {error && <p className="review-error" role="alert">{error}</p>}
+    {loading && reviews.length === 0 ? <div className="review-loading"><span className="spinner" /> Loading reviews…</div> : reviews.length === 0 ? <div className="reviews-empty"><span className="reviews-empty-icon">✦</span><strong>Be the first to share a thought.</strong><p>Ratings and reviews help everyone find their next favourite story.</p></div> : <div className="review-list">
+      {reviews.map((review) => <article className="review-card" key={review.id}>
+        <div className="review-avatar">{review.profile_name.slice(0, 1).toUpperCase()}</div>
+        <div className="review-content"><div className="review-card-heading"><strong>{review.profile_name}</strong><time dateTime={review.created_at}>{new Date(review.created_at).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}</time></div><div className="review-stars" aria-label={`${review.rating} out of 5 stars`}>{"★".repeat(review.rating)}<span>{"★".repeat(5 - review.rating)}</span></div><p>{review.body || <em>Rated without a written review.</em>}</p></div>
+      </article>)}
+      {page < totalPages && <button className="button button-glass review-load-more" disabled={loading} onClick={() => setPage((current) => current + 1)}>{loading ? "Loading…" : "Load more reviews"}</button>}
+    </div>}
   </div>;
 }
 

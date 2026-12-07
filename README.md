@@ -346,7 +346,14 @@ Favorites and Watchlist are profile-scoped, protected by JWT authentication, and
 
 Playback sessions are authenticated, verify profile ownership and active subscription entitlement, and return the movie/episode stream URL. Raw stream URLs are omitted from public Catalog responses; static public media links remain shareable after they are returned. See [Playback API](docs/PLAYBACK_API.md) for request examples and limitations. Standalone Watch Progress is intentionally deferred.
 
-### Phase 9 — Media Processing
+### Phase 9 — Reviews
+- Show public review lists and average ratings on title details.
+- Allow one review per profile and title, with a 1–5 rating and optional text.
+- Let profile owners create, edit, and delete their own review.
+
+See [Title Reviews API](docs/REVIEWS_API.md) for endpoint details and Postman examples. Reviews are profile-scoped, and account identity is always derived from the JWT.
+
+### Phase 10 — Media Processing
 - MinIO integration.
 - Upload media.
 - FFmpeg integration.
@@ -354,14 +361,14 @@ Playback sessions are authenticated, verify profile ownership and active subscri
 - Store media metadata.
 - Track processing status.
 
-### Phase 10 — Background Jobs
+### Phase 11 — Background Jobs
 - Redis.
 - Asynq.
 - Media processing jobs.
 - Retry policies.
 - Scheduled jobs.
 
-### Phase 11 — Production Readiness
+### Phase 12 — Production Readiness
 - Unit tests.
 - Integration tests.
 - API tests.
@@ -370,7 +377,7 @@ Playback sessions are authenticated, verify profile ownership and active subscri
 - OpenAPI documentation and Postman collection.
 - GitHub Actions.
 
-### Phase 12 — Deployment
+### Phase 13 — Deployment
 - Docker images.
 - Docker Compose.
 - Kubernetes.
@@ -379,7 +386,7 @@ Playback sessions are authenticated, verify profile ownership and active subscri
 - Resource limits.
 - Deployment configuration.
 
-### Phase 13 — Observability
+### Phase 14 — Observability
 - Prometheus.
 - Grafana.
 - OpenTelemetry.
@@ -413,7 +420,7 @@ Complete one feature before starting another.
 
 ### CI and PostgreSQL integration tests
 
-GitHub Actions runs Go formatting, tests, and vet; verifies SQLC output and queries; validates Goose migrations; and runs the migration chain up, down, and up again against PostgreSQL 16. The integration test exercises database-backed admin authorization and catalog creation, then checks profile ownership, subscription entitlement, and playback session start/stop.
+GitHub Actions runs Go formatting, tests, and vet; verifies SQLC output and queries; validates Goose migrations; and runs the migration chain up, down, and up again against PostgreSQL 16. The integration test exercises database-backed admin authorization and catalog creation, profile ownership, review lifecycle and uniqueness, subscription entitlement, and playback session start/stop.
 
 To run the PostgreSQL integration test locally, start the database and apply migrations first. The test uses uniquely named fixtures and removes them when it finishes; a dedicated test database is still recommended.
 
@@ -441,6 +448,7 @@ The OpenAPI 3.1 contract is in [`docs/openapi.yaml`](docs/openapi.yaml), and the
 | Admin identity | `GET /admin/me` | JWT + admin role |
 | Profiles | `GET /profiles`, `POST /profiles`, `GET /profiles/{profileId}`, `POST /profiles/{profileId}/select`, `PATCH /profiles/{profileId}`, `DELETE /profiles/{profileId}` | JWT |
 | Public Catalog | `GET /catalog/titles`, `GET /catalog/titles/{titleId}`, `GET /catalog/titles/{titleId}/seasons`, `GET /catalog/seasons/{seasonId}/episodes`, `GET /catalog/genres`, `GET /catalog/people`, `GET /catalog/people/{personId}`, `GET /catalog/{ownerType}/{ownerId}/images` | Public |
+| Reviews | `GET /catalog/titles/{titleId}/reviews`, `GET/POST/PATCH/DELETE /profiles/{profileId}/reviews/{titleId}` | Listing public; profile operations require JWT and profile ownership |
 | Catalog administration | Create, update, and delete genres, people, titles, seasons, episodes, and image records under `/admin/catalog/...` | JWT + admin role |
 | Favorites and Watchlist | `GET/POST /profiles/{profileId}/favorites`, `DELETE /profiles/{profileId}/favorites/{titleId}`, `GET/POST /profiles/{profileId}/watchlist`, `DELETE /profiles/{profileId}/watchlist/{titleId}` | JWT |
 | Subscriptions | `GET /subscriptions/plans`, `GET /subscriptions/me`, `POST /subscriptions/subscribe`, `POST /subscriptions/cancel` | Plans public; remaining routes require JWT |

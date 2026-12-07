@@ -136,6 +136,16 @@ type TitleGenre struct {
 	GenreID pgtype.UUID `json:"genre_id"`
 }
 
+type TitleReview struct {
+	ID        pgtype.UUID        `json:"id"`
+	TitleID   pgtype.UUID        `json:"title_id"`
+	ProfileID pgtype.UUID        `json:"profile_id"`
+	Rating    int16              `json:"rating"`
+	Body      string             `json:"body"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+}
+
 type User struct {
 	ID           pgtype.UUID        `json:"id"`
 	Email        string             `json:"email"`

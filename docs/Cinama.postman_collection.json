@@ -152,6 +152,16 @@
       ]
     },
     {
+      "name": "Reviews",
+      "item": [
+        { "name": "List title reviews (public)", "request": { "method": "GET", "url": "{{baseUrl}}/catalog/titles/{{movieId}}/reviews?page=1&page_size=10" } },
+        { "name": "Get my profile review", "request": { "method": "GET", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] }, "url": "{{baseUrl}}/profiles/{{profileId}}/reviews/{{movieId}}" } },
+        { "name": "Create review", "request": { "method": "POST", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] }, "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"rating\":5,\"body\":\"A lovely film with a memorable ending.\"}" }, "url": "{{baseUrl}}/profiles/{{profileId}}/reviews/{{movieId}}" } },
+        { "name": "Update review", "request": { "method": "PATCH", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] }, "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"rating\":4,\"body\":\"Updated thoughts after a rewatch.\"}" }, "url": "{{baseUrl}}/profiles/{{profileId}}/reviews/{{movieId}}" } },
+        { "name": "Delete review", "request": { "method": "DELETE", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] }, "url": "{{baseUrl}}/profiles/{{profileId}}/reviews/{{movieId}}" } }
+      ]
+    },
+    {
       "name": "Favorites and Watchlist (Bearer token)",
       "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
       "item": [

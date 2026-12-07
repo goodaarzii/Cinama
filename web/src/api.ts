@@ -50,6 +50,24 @@ export interface PageMetadata {
   total_pages: number;
 }
 
+export interface Review {
+  id: string;
+  title_id: string;
+  profile_id: string;
+  profile_name: string;
+  rating: number;
+  body: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ReviewPage {
+  average_rating: number;
+  review_count: number;
+  reviews: Review[];
+  pagination: PageMetadata;
+}
+
 export interface TitlePage {
   titles: Title[];
   pagination: PageMetadata;
@@ -184,6 +202,32 @@ export const api = {
   },
   getTitle(id: string) {
     return request<Title>(`/catalog/titles/${encodeURIComponent(id)}`);
+  },
+  listReviews(titleID: string, page = 1) {
+    return request<ReviewPage>(`/catalog/titles/${encodeURIComponent(titleID)}/reviews${queryString({ page, page_size: 10 })}`);
+  },
+  getOwnReview(token: string, profileID: string, titleID: string) {
+    return request<Review>(`/profiles/${encodeURIComponent(profileID)}/reviews/${encodeURIComponent(titleID)}`, { token });
+  },
+  createReview(token: string, profileID: string, titleID: string, rating: number, body: string) {
+    return request<Review>(`/profiles/${encodeURIComponent(profileID)}/reviews/${encodeURIComponent(titleID)}`, {
+      method: "POST",
+      token,
+      body: { rating, body },
+    });
+  },
+  updateReview(token: string, profileID: string, titleID: string, rating: number, body: string) {
+    return request<Review>(`/profiles/${encodeURIComponent(profileID)}/reviews/${encodeURIComponent(titleID)}`, {
+      method: "PATCH",
+      token,
+      body: { rating, body },
+    });
+  },
+  deleteReview(token: string, profileID: string, titleID: string) {
+    return request<{ success: boolean; message: string }>(
+      `/profiles/${encodeURIComponent(profileID)}/reviews/${encodeURIComponent(titleID)}`,
+      { method: "DELETE", token },
+    );
   },
   listSeasons(titleID: string) {
     return request<{ seasons: Season[] }>(`/catalog/titles/${encodeURIComponent(titleID)}/seasons`);

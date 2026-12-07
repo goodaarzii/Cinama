@@ -12,6 +12,7 @@ The API base URL is `http://localhost:8080/api/v1`.
 | --- | --- | --- |
 | `GET` | `/catalog/titles` | Search and browse titles |
 | `GET` | `/catalog/titles/{titleId}` | Title metadata, genres, and cast |
+| `GET` | `/catalog/titles/{titleId}/reviews` | Public rating summary and paginated reviews |
 | `GET` | `/catalog/titles/{titleId}/seasons` | Seasons for a series |
 | `GET` | `/catalog/seasons/{seasonId}/episodes` | Episodes for a season |
 | `GET` | `/catalog/genres` | List genres and their slugs |

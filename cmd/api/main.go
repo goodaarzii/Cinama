@@ -29,6 +29,9 @@ import (
 	profilesapplication "github.com/goodaarzii/Cinama/internal/modules/profiles/application"
 	profilespostgres "github.com/goodaarzii/Cinama/internal/modules/profiles/infrastructure/postgres"
 	profileshttp "github.com/goodaarzii/Cinama/internal/modules/profiles/transport/http"
+	reviewsapplication "github.com/goodaarzii/Cinama/internal/modules/reviews/application"
+	reviewspostgres "github.com/goodaarzii/Cinama/internal/modules/reviews/infrastructure/postgres"
+	reviewshttp "github.com/goodaarzii/Cinama/internal/modules/reviews/transport/http"
 	subscriptionapplication "github.com/goodaarzii/Cinama/internal/modules/subscription/application"
 	subscriptionpostgres "github.com/goodaarzii/Cinama/internal/modules/subscription/infrastructure/postgres"
 	subscriptionhttp "github.com/goodaarzii/Cinama/internal/modules/subscription/transport/http"
@@ -104,6 +107,7 @@ func run() error {
 	subscriptionRepository := subscriptionpostgres.NewSubscriptionRepository(pool, queries)
 	catalogRepository := catalogpostgres.NewCatalogRepository(pool, queries)
 	playbackRepository := playbackpostgres.NewPlaybackRepository(queries)
+	reviewRepository := reviewspostgres.NewReviewRepository(queries)
 
 	// -----------------------------------------
 	// 5. Password hashing
@@ -205,6 +209,13 @@ func run() error {
 		catalogapplication.NewUpdateCatalogImageUseCase(catalogRepository),
 		catalogapplication.NewDeleteCatalogImageUseCase(catalogRepository),
 	)
+	reviewsHandler := reviewshttp.NewHandler(
+		reviewsapplication.NewListReviewsUseCase(reviewRepository),
+		reviewsapplication.NewGetOwnReviewUseCase(reviewRepository),
+		reviewsapplication.NewCreateReviewUseCase(reviewRepository),
+		reviewsapplication.NewUpdateReviewUseCase(reviewRepository),
+		reviewsapplication.NewDeleteReviewUseCase(reviewRepository),
+	)
 
 	// -----------------------------------------
 	// 8. HTTP router
@@ -221,6 +232,7 @@ func run() error {
 		catalogAdminHandler,
 		catalogImageHandler,
 		catalogAdminImageHandler,
+		reviewsHandler,
 		jwtManager,
 		userRepository,
 	)

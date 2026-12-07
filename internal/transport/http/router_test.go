@@ -32,7 +32,7 @@ func (routerTestRoleReader) GetRoleByID(_ context.Context, userID string) (domai
 
 func TestAPIDocumentationEndpoints(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	router := NewRouter(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, routerTestTokenVerifier{}, routerTestRoleReader{})
+	router := NewRouter(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, routerTestTokenVerifier{}, routerTestRoleReader{})
 
 	docsResponse := httptest.NewRecorder()
 	router.ServeHTTP(docsResponse, httptest.NewRequest(http.MethodGet, "/docs", nil))
@@ -57,7 +57,7 @@ func TestAPIDocumentationEndpoints(t *testing.T) {
 
 func TestAdminCatalogWritesRequireAdminAuthentication(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	router := NewRouter(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, routerTestTokenVerifier{}, routerTestRoleReader{})
+	router := NewRouter(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, routerTestTokenVerifier{}, routerTestRoleReader{})
 
 	tests := []struct {
 		name          string
