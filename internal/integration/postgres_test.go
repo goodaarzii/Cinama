@@ -135,9 +135,25 @@ func TestAdminCatalogAndPlaybackAgainstPostgres(t *testing.T) {
 	if _, err := getOwnReview.Execute(ctx, user.ID, "00000000-0000-4000-8000-000000000000", titleID); !errors.Is(err, reviewsdomain.ErrProfileNotFound) {
 		t.Fatalf("review for unowned profile error = %v, want %v", err, reviewsdomain.ErrProfileNotFound)
 	}
-	reviewList, err := reviewsapplication.NewListReviewsUseCase(reviews).Execute(ctx, titleID, 1, 10)
-	if err != nil || reviewList.ReviewCount != 1 || reviewList.AverageRating != 5 {
+	secondProfile, err := profiles.Create(ctx, user.ID, "Second integration profile")
+	if err != nil {
+		t.Fatalf("create second integration profile: %v", err)
+	}
+	if _, err := createReview.Execute(ctx, user.ID, secondProfile.ID, titleID, 2, "Not for me."); err != nil {
+		t.Fatalf("create second integration review: %v", err)
+	}
+	listReviews := reviewsapplication.NewListReviewsUseCase(reviews)
+	reviewList, err := listReviews.Execute(ctx, titleID, 1, 10, reviewsdomain.ReviewSortNewest)
+	if err != nil || reviewList.ReviewCount != 2 || reviewList.AverageRating != 3.5 {
 		t.Fatalf("review list = %+v, error = %v", reviewList, err)
+	}
+	highestReviews, err := listReviews.Execute(ctx, titleID, 1, 10, reviewsdomain.ReviewSortHighest)
+	if err != nil || len(highestReviews.Reviews) != 2 || highestReviews.Reviews[0].Rating != 5 {
+		t.Fatalf("highest-rated reviews = %+v, error = %v", highestReviews, err)
+	}
+	lowestReviews, err := listReviews.Execute(ctx, titleID, 1, 10, reviewsdomain.ReviewSortLowest)
+	if err != nil || len(lowestReviews.Reviews) != 2 || lowestReviews.Reviews[0].Rating != 2 {
+		t.Fatalf("lowest-rated reviews = %+v, error = %v", lowestReviews, err)
 	}
 	updatedReview, err := reviewsapplication.NewUpdateReviewUseCase(reviews).Execute(ctx, user.ID, profile.ID, titleID, 4, "Updated review.")
 	if err != nil || updatedReview.Rating != 4 || updatedReview.Body != "Updated review." {

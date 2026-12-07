@@ -18,7 +18,11 @@ SELECT
 FROM title_reviews AS r
 JOIN profiles AS p ON p.id = r.profile_id
 WHERE r.title_id = sqlc.arg(title_id)::uuid
-ORDER BY r.created_at DESC, r.id
+ORDER BY
+    CASE WHEN sqlc.arg(sort)::text = 'highest' THEN r.rating END DESC,
+    CASE WHEN sqlc.arg(sort)::text = 'lowest' THEN r.rating END ASC,
+    r.created_at DESC,
+    r.id
 LIMIT sqlc.arg(page_size)::int4
 OFFSET sqlc.arg(row_offset)::int8;
 

@@ -148,13 +148,18 @@ SELECT
 FROM title_reviews AS r
 JOIN profiles AS p ON p.id = r.profile_id
 WHERE r.title_id = $1::uuid
-ORDER BY r.created_at DESC, r.id
-LIMIT $3::int4
-OFFSET $2::int8
+ORDER BY
+    CASE WHEN $2::text = 'highest' THEN r.rating END DESC,
+    CASE WHEN $2::text = 'lowest' THEN r.rating END ASC,
+    r.created_at DESC,
+    r.id
+LIMIT $4::int4
+OFFSET $3::int8
 `
 
 type ListTitleReviewsParams struct {
 	TitleID   pgtype.UUID `json:"title_id"`
+	Sort      string      `json:"sort"`
 	RowOffset int64       `json:"row_offset"`
 	PageSize  int32       `json:"page_size"`
 }
@@ -171,7 +176,12 @@ type ListTitleReviewsRow struct {
 }
 
 func (q *Queries) ListTitleReviews(ctx context.Context, arg ListTitleReviewsParams) ([]ListTitleReviewsRow, error) {
-	rows, err := q.db.Query(ctx, listTitleReviews, arg.TitleID, arg.RowOffset, arg.PageSize)
+	rows, err := q.db.Query(ctx, listTitleReviews,
+		arg.TitleID,
+		arg.Sort,
+		arg.RowOffset,
+		arg.PageSize,
+	)
 	if err != nil {
 		return nil, err
 	}

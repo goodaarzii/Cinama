@@ -14,7 +14,7 @@ import (
 )
 
 type ListReviewsUseCase interface {
-	Execute(context.Context, string, int32, int32) (domain.ReviewList, error)
+	Execute(context.Context, string, int32, int32, domain.ReviewSort) (domain.ReviewList, error)
 }
 
 type CreateReviewUseCase interface {
@@ -92,7 +92,7 @@ func (h *Handler) ListReviews(c *gin.Context) {
 		writeError(c, http.StatusBadRequest, "invalid page_size")
 		return
 	}
-	result, err := h.list.Execute(c.Request.Context(), c.Param("titleID"), page, pageSize)
+	result, err := h.list.Execute(c.Request.Context(), c.Param("titleID"), page, pageSize, domain.ReviewSort(c.Query("sort")))
 	if err != nil {
 		writeDomainError(c, err)
 		return

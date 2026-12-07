@@ -14,12 +14,13 @@ type reviewTestRepository struct {
 	rating                                           int32
 	page, pageSize                                   int32
 	offset                                           int64
+	sort                                             domain.ReviewSort
 	listCalls, createCalls, updateCalls, deleteCalls int
 }
 
-func (r *reviewTestRepository) List(_ context.Context, titleID string, page, pageSize int32, offset int64) (domain.ReviewList, error) {
+func (r *reviewTestRepository) List(_ context.Context, titleID string, page, pageSize int32, offset int64, sort domain.ReviewSort) (domain.ReviewList, error) {
 	r.listCalls++
-	r.titleID, r.page, r.pageSize, r.offset = titleID, page, pageSize, offset
+	r.titleID, r.page, r.pageSize, r.offset, r.sort = titleID, page, pageSize, offset, sort
 	return domain.ReviewList{}, nil
 }
 
@@ -48,12 +49,36 @@ func (r *reviewTestRepository) Delete(_ context.Context, userID, profileID, titl
 
 func TestListReviewsAppliesDefaultPagination(t *testing.T) {
 	repository := &reviewTestRepository{}
-	_, err := NewListReviewsUseCase(repository).Execute(context.Background(), " title-id ", 0, 0)
+	_, err := NewListReviewsUseCase(repository).Execute(context.Background(), " title-id ", 0, 0, "")
 	if err != nil {
 		t.Fatalf("ListReviews returned an error: %v", err)
 	}
-	if repository.titleID != "title-id" || repository.page != 1 || repository.pageSize != DefaultPageSize || repository.offset != 0 {
-		t.Fatalf("repository list arguments = (%q, %d, %d, %d)", repository.titleID, repository.page, repository.pageSize, repository.offset)
+	if repository.titleID != "title-id" || repository.page != 1 || repository.pageSize != DefaultPageSize || repository.offset != 0 || repository.sort != domain.ReviewSortNewest {
+		t.Fatalf("repository list arguments = (%q, %d, %d, %d, %q)", repository.titleID, repository.page, repository.pageSize, repository.offset, repository.sort)
+	}
+}
+
+func TestListReviewsAcceptsSupportedSorts(t *testing.T) {
+	for _, sort := range []domain.ReviewSort{domain.ReviewSortNewest, domain.ReviewSortHighest, domain.ReviewSortLowest} {
+		t.Run(string(sort), func(t *testing.T) {
+			repository := &reviewTestRepository{}
+			if _, err := NewListReviewsUseCase(repository).Execute(context.Background(), "title-id", 1, 10, sort); err != nil {
+				t.Fatalf("ListReviews returned an error: %v", err)
+			}
+			if repository.sort != sort {
+				t.Fatalf("repository sort = %q, want %q", repository.sort, sort)
+			}
+		})
+	}
+}
+
+func TestListReviewsRejectsUnsupportedSort(t *testing.T) {
+	repository := &reviewTestRepository{}
+	if _, err := NewListReviewsUseCase(repository).Execute(context.Background(), "title-id", 1, 10, "random"); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("ListReviews error = %v, want %v", err, domain.ErrInvalidInput)
+	}
+	if repository.listCalls != 0 {
+		t.Fatal("repository was called for an unsupported sort")
 	}
 }
 

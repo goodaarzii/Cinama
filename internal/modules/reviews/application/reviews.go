@@ -22,7 +22,7 @@ func NewListReviewsUseCase(reviews ReviewRepository) *ListReviewsUseCase {
 	return &ListReviewsUseCase{reviews: reviews}
 }
 
-func (uc *ListReviewsUseCase) Execute(ctx context.Context, titleID string, page, pageSize int32) (domain.ReviewList, error) {
+func (uc *ListReviewsUseCase) Execute(ctx context.Context, titleID string, page, pageSize int32, sort domain.ReviewSort) (domain.ReviewList, error) {
 	if strings.TrimSpace(titleID) == "" {
 		return domain.ReviewList{}, domain.ErrInvalidInput
 	}
@@ -32,11 +32,15 @@ func (uc *ListReviewsUseCase) Execute(ctx context.Context, titleID string, page,
 	if pageSize == 0 {
 		pageSize = DefaultPageSize
 	}
-	if page < 1 || pageSize < 1 || pageSize > MaximumPageSize {
+	if sort == "" {
+		sort = domain.ReviewSortNewest
+	}
+	if page < 1 || pageSize < 1 || pageSize > MaximumPageSize ||
+		(sort != domain.ReviewSortNewest && sort != domain.ReviewSortHighest && sort != domain.ReviewSortLowest) {
 		return domain.ReviewList{}, domain.ErrInvalidInput
 	}
 	offset := int64(page-1) * int64(pageSize)
-	return uc.reviews.List(ctx, strings.TrimSpace(titleID), page, pageSize, offset)
+	return uc.reviews.List(ctx, strings.TrimSpace(titleID), page, pageSize, offset, sort)
 }
 
 type GetOwnReviewUseCase struct {

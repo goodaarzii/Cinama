@@ -2,6 +2,14 @@ package domain
 
 import "time"
 
+type ReviewSort string
+
+const (
+	ReviewSortNewest  ReviewSort = "newest"
+	ReviewSortHighest ReviewSort = "highest"
+	ReviewSortLowest  ReviewSort = "lowest"
+)
+
 type Review struct {
 	ID          string
 	TitleID     string

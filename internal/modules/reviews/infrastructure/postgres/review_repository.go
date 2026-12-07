@@ -24,6 +24,7 @@ func (r *ReviewRepository) List(
 	titleID string,
 	page, pageSize int32,
 	offset int64,
+	sort domain.ReviewSort,
 ) (domain.ReviewList, error) {
 	parsedTitleID, err := parseUUID(titleID)
 	if err != nil {
@@ -45,6 +46,7 @@ func (r *ReviewRepository) List(
 		TitleID:   parsedTitleID,
 		PageSize:  pageSize,
 		RowOffset: offset,
+		Sort:      string(sort),
 	})
 	if err != nil {
 		return domain.ReviewList{}, fmt.Errorf("list title reviews: %w", err)

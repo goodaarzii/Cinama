@@ -455,7 +455,7 @@ export default function App() {
                 setEpisodesBySeason((current) => ({ ...current, [season.id]: result.episodes }));
               } catch (error) { showToast(errorMessage(error)); }
             }
-          }} onClose={() => setDetail(null)} onPlay={(title) => startTitlePlay(title, beginIntent)} onPlayEpisode={(episode) => void beginIntent({ kind: "play", contentType: "episode", contentID: episode.id, title: `${detail.title} · ${episode.title}` })} onSave={(titleID, collection) => void beginIntent({ kind: "collection", titleID, collection })} onSignInToReview={() => { setIntent(null); setModal("auth"); }} onChooseProfile={() => void openProfilePicker(null)} favorites={favorites} watchlist={watchlist} />
+          }} onClose={() => setDetail(null)} onOpenTitle={openTitle} onPlay={(title) => startTitlePlay(title, beginIntent)} onPlayEpisode={(episode) => void beginIntent({ kind: "play", contentType: "episode", contentID: episode.id, title: `${detail.title} · ${episode.title}` })} onSave={(titleID, collection) => void beginIntent({ kind: "collection", titleID, collection })} onSignInToReview={() => { setIntent(null); setModal("auth"); }} onChooseProfile={() => void openProfilePicker(null)} favorites={favorites} watchlist={watchlist} />
         ) : (
           <>
         {page === "discover" && !isFiltering && activeTitle && (
@@ -642,6 +642,7 @@ function TitleDetails({
   expandedSeason,
   onExpandSeason,
   onClose,
+  onOpenTitle,
   onPlay,
   onPlayEpisode,
   onSave,
@@ -659,6 +660,7 @@ function TitleDetails({
   expandedSeason: string | null;
   onExpandSeason: (season: Season) => void;
   onClose: () => void;
+  onOpenTitle: (title: Title) => void;
   onPlay: (title: Title) => void;
   onPlayEpisode: (episode: Episode) => void;
   onSave: (titleID: string, collection: Collection) => void;
@@ -715,6 +717,7 @@ function TitleDetails({
           </div>)}
         </div>}
         {!title.cast?.length && title.type !== "series" && <p className="muted-copy detail-empty-copy">More details will be added soon.</p>}
+        <RelatedTitles title={title} onOpen={onOpenTitle} />
       </section> : <section className="detail-tab-panel" role="tabpanel" aria-label="Reviews">
         <ReviewsPanel titleID={title.id} token={token} profile={profile} onSignIn={onSignInToReview} onChooseProfile={onChooseProfile} />
       </section>}
@@ -739,15 +742,18 @@ function ReviewsPanel({ titleID, token, profile, onSignIn, onChooseProfile }: {
   const [ownLoading, setOwnLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [sort, setSort] = useState<"newest" | "highest" | "lowest">("newest");
   const [composerOpen, setComposerOpen] = useState(false);
   const [rating, setRating] = useState(5);
   const [body, setBody] = useState("");
   const [error, setError] = useState("");
+  const [listError, setListError] = useState("");
 
   useEffect(() => {
     let active = true;
     setLoading(true);
-    api.listReviews(titleID, page)
+    setListError("");
+    api.listReviews(titleID, page, sort)
       .then((result) => {
         if (!active) return;
         setError("");
@@ -757,11 +763,11 @@ function ReviewsPanel({ titleID, token, profile, onSignIn, onChooseProfile }: {
         setTotalPages(result.pagination.total_pages);
       })
       .catch((requestError: unknown) => {
-        if (active) setError(errorMessage(requestError));
+        if (active) setListError(errorMessage(requestError));
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [titleID, page, reloadKey]);
+  }, [titleID, page, reloadKey, sort]);
 
   useEffect(() => {
     let active = true;
@@ -835,11 +841,22 @@ function ReviewsPanel({ titleID, token, profile, onSignIn, onChooseProfile }: {
     }
   }
 
+  function changeSort(nextSort: "newest" | "highest" | "lowest") {
+    setReviews([]);
+    setPage(1);
+    setSort(nextSort);
+  }
+
   return <div className="reviews-panel">
     <div className="reviews-heading">
       <div><p className="eyebrow">COMMUNITY REVIEWS</p><h2>What viewers think</h2></div>
-      <div className="review-summary" aria-label={reviewCount ? `${averageRating.toFixed(1)} out of 5 from ${reviewCount} reviews` : "No reviews yet"}>
-        <span className="review-summary-star">★</span><strong>{reviewCount ? averageRating.toFixed(1) : "—"}</strong><small>{reviewCount} {reviewCount === 1 ? "review" : "reviews"}</small>
+      <div className="reviews-toolbar">
+        <label className="review-sort-control">Sort by<select value={sort} onChange={(event) => changeSort(event.target.value as "newest" | "highest" | "lowest")}>
+          <option value="newest">Newest</option><option value="highest">Highest rated</option><option value="lowest">Lowest rated</option>
+        </select></label>
+        <div className="review-summary" aria-label={reviewCount ? `${averageRating.toFixed(1)} out of 5 from ${reviewCount} reviews` : "No reviews yet"}>
+          <span className="review-summary-star">★</span><strong>{reviewCount ? averageRating.toFixed(1) : "—"}</strong><small>{reviewCount} {reviewCount === 1 ? "review" : "reviews"}</small>
+        </div>
       </div>
     </div>
 
@@ -865,14 +882,62 @@ function ReviewsPanel({ titleID, token, profile, onSignIn, onChooseProfile }: {
     </form>}
 
     {error && <p className="review-error" role="alert">{error}</p>}
-    {loading && reviews.length === 0 ? <div className="review-loading"><span className="spinner" /> Loading reviews…</div> : reviews.length === 0 ? <div className="reviews-empty"><span className="reviews-empty-icon">✦</span><strong>Be the first to share a thought.</strong><p>Ratings and reviews help everyone find their next favourite story.</p></div> : <div className="review-list">
+    {listError && <div className="reviews-error" role="alert"><span>{listError}</span><button className="button button-outline" onClick={() => setReloadKey((current) => current + 1)}>Try again</button></div>}
+    {loading && reviews.length === 0 ? <div className="review-loading"><span className="spinner" /> Loading reviews…</div> : !listError && reviews.length === 0 ? <div className="reviews-empty"><span className="reviews-empty-icon">✦</span><strong>Be the first to share a thought.</strong><p>Ratings and reviews help everyone find their next favourite story.</p></div> : reviews.length > 0 ? <div className="review-list">
       {reviews.map((review) => <article className="review-card" key={review.id}>
         <div className="review-avatar">{review.profile_name.slice(0, 1).toUpperCase()}</div>
         <div className="review-content"><div className="review-card-heading"><strong>{review.profile_name}</strong><time dateTime={review.created_at}>{new Date(review.created_at).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}</time></div><div className="review-stars" aria-label={`${review.rating} out of 5 stars`}>{"★".repeat(review.rating)}<span>{"★".repeat(5 - review.rating)}</span></div><p>{review.body || <em>Rated without a written review.</em>}</p></div>
       </article>)}
       {page < totalPages && <button className="button button-glass review-load-more" disabled={loading} onClick={() => setPage((current) => current + 1)}>{loading ? "Loading…" : "Load more reviews"}</button>}
-    </div>}
+    </div> : null}
   </div>;
+}
+
+function RelatedTitles({ title, onOpen }: { title: Title; onOpen: (title: Title) => void }) {
+  const [related, setRelated] = useState<Title[]>([]);
+  const [loading, setLoading] = useState(false);
+  const genreKey = title.genres?.map((genre) => genre.slug).join(",") ?? "";
+
+  useEffect(() => {
+    let active = true;
+    const firstGenre = title.genres?.[0];
+    if (!firstGenre) {
+      setRelated([]);
+      return () => { active = false; };
+    }
+    setRelated([]);
+    setLoading(true);
+    api.listTitles({ genre: firstGenre.slug, page: 1 })
+      .then((result) => {
+        if (!active) return;
+        const genreSlugs = new Set(title.genres?.map((genre) => genre.slug) ?? []);
+        const candidates = result.titles
+          .filter((candidate) => candidate.id !== title.id)
+          .map((candidate) => ({
+            title: candidate,
+            sharedGenres: candidate.genres?.filter((genre) => genreSlugs.has(genre.slug)).length ?? 0,
+          }))
+          .sort((left, right) => right.sharedGenres - left.sharedGenres);
+        setRelated(candidates.slice(0, 6).map((candidate) => candidate.title));
+      })
+      .catch(() => { if (active) setRelated([]); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [title.id, genreKey]);
+
+  if (!title.genres?.length) return null;
+  return <section className="related-section" aria-label="More like this">
+    <div className="related-heading"><div><p className="eyebrow">SHARED GENRES</p><h3>More like this</h3></div></div>
+    {loading && related.length === 0 ? <p className="muted-copy">Finding stories you might like…</p> : related.length === 0 ? <p className="muted-copy">More picks from this genre are on the way.</p> : <div className="related-title-grid">
+      {related.map((item) => <button className="related-title-card" key={item.id} onClick={() => onOpen(item)} aria-label={`View ${item.title}`}>
+        <span className="related-poster">
+          <PosterFallback title={item.title} type={item.type} />
+          {item.poster_url && <img src={item.poster_url} alt="" loading="lazy" onError={(event) => event.currentTarget.remove()} />}
+        </span>
+        <span className="related-title-copy"><strong>{item.title}</strong><small>{releaseYear(item.release_date) || (item.type === "movie" ? "Film" : "Series")}</small></span>
+      </button>)}
+    </div>}
+  </section>;
 }
 
 function AuthDialog({ onClose, onAuthenticated }: { onClose: () => void; onAuthenticated: (login: { access_token: string; user: User }) => void | Promise<void> }) {

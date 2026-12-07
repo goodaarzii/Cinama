@@ -17,16 +17,18 @@ type reviewHandlerStub struct {
 	userID, profileID, titleID string
 	rating                     int32
 	page, pageSize             int32
+	sort                       domain.ReviewSort
 	body                       string
 	listCalls, createCalls     int
 	list                       domain.ReviewList
 	review                     domain.Review
 }
 
-func (s *reviewHandlerStub) Execute(_ context.Context, titleID string, page, pageSize int32) (domain.ReviewList, error) {
+func (s *reviewHandlerStub) Execute(_ context.Context, titleID string, page, pageSize int32, sort domain.ReviewSort) (domain.ReviewList, error) {
 	s.listCalls++
 	s.titleID = titleID
 	s.page, s.pageSize = page, pageSize
+	s.sort = sort
 	return s.list, nil
 }
 
@@ -90,13 +92,13 @@ func TestListReviewsReturnsSummaryAndPagination(t *testing.T) {
 	router := gin.New()
 	RegisterPublicRoutes(router.Group("/catalog"), handler)
 	response := httptest.NewRecorder()
-	router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/titles/title-id/reviews?page=2&page_size=5", nil))
+	router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/titles/title-id/reviews?page=2&page_size=5&sort=highest", nil))
 
 	var body ListReviewsResponse
 	if response.Code != http.StatusOK || json.Unmarshal(response.Body.Bytes(), &body) != nil {
 		t.Fatalf("status = %d, body = %s", response.Code, response.Body.String())
 	}
-	if stub.listCalls != 1 || stub.titleID != "title-id" || stub.page != 2 || stub.pageSize != 5 || body.AverageRating != 4.5 || body.ReviewCount != 2 || len(body.Reviews) != 1 || body.Reviews[0].ProfileName != "Alex" {
+	if stub.listCalls != 1 || stub.titleID != "title-id" || stub.page != 2 || stub.pageSize != 5 || stub.sort != domain.ReviewSortHighest || body.AverageRating != 4.5 || body.ReviewCount != 2 || len(body.Reviews) != 1 || body.Reviews[0].ProfileName != "Alex" {
 		t.Fatalf("list use case = %+v, response = %+v", stub, body)
 	}
 }

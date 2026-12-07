@@ -203,8 +203,8 @@ export const api = {
   getTitle(id: string) {
     return request<Title>(`/catalog/titles/${encodeURIComponent(id)}`);
   },
-  listReviews(titleID: string, page = 1) {
-    return request<ReviewPage>(`/catalog/titles/${encodeURIComponent(titleID)}/reviews${queryString({ page, page_size: 10 })}`);
+  listReviews(titleID: string, page = 1, sort: "newest" | "highest" | "lowest" = "newest") {
+    return request<ReviewPage>(`/catalog/titles/${encodeURIComponent(titleID)}/reviews${queryString({ page, page_size: 10, sort })}`);
   },
   getOwnReview(token: string, profileID: string, titleID: string) {
     return request<Review>(`/profiles/${encodeURIComponent(profileID)}/reviews/${encodeURIComponent(titleID)}`, { token });

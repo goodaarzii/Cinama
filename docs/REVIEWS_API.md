@@ -8,10 +8,10 @@ Import each cURL using **Import → Raw text**. These commands use Postman varia
 
 ## List public reviews
 
-No token is needed. The average and review count cover all reviews; the page contains at most 10 by default.
+No token is needed. The average and review count cover all reviews; the page contains at most 10 by default. Choose `sort=newest` (default), `sort=highest`, or `sort=lowest`; rating sorts break ties by newest first.
 
 ```bash
-curl --location '{{baseUrl}}/catalog/titles/{{titleId}}/reviews?page=1&page_size=10'
+curl --location '{{baseUrl}}/catalog/titles/{{titleId}}/reviews?page=1&page_size=10&sort=newest'
 ```
 
 ## Read your profile's review
