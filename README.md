@@ -449,7 +449,7 @@ The OpenAPI 3.1 contract is in [`docs/openapi.yaml`](docs/openapi.yaml), and the
 | Profiles | `GET /profiles`, `POST /profiles`, `GET /profiles/{profileId}`, `POST /profiles/{profileId}/select`, `PATCH /profiles/{profileId}`, `DELETE /profiles/{profileId}` | JWT |
 | Public Catalog | `GET /catalog/titles`, `GET /catalog/titles/{titleId}`, `GET /catalog/titles/{titleId}/seasons`, `GET /catalog/seasons/{seasonId}/episodes`, `GET /catalog/genres`, `GET /catalog/people`, `GET /catalog/people/{personId}`, `GET /catalog/{ownerType}/{ownerId}/images` | Public |
 | Reviews | `GET /catalog/titles/{titleId}/reviews`, `GET/POST/PATCH/DELETE /profiles/{profileId}/reviews/{titleId}` | Listing public; profile operations require JWT and profile ownership |
-| Catalog administration | Create, update, and delete genres, people, titles, seasons, episodes, and image records under `/admin/catalog/...` | JWT + admin role |
+| Catalog administration | Read/create/update/archive titles, seasons, and episodes; manage genres, people, and images under `/admin/catalog/...` | JWT + admin role |
 | Favorites and Watchlist | `GET/POST /profiles/{profileId}/favorites`, `DELETE /profiles/{profileId}/favorites/{titleId}`, `GET/POST /profiles/{profileId}/watchlist`, `DELETE /profiles/{profileId}/watchlist/{titleId}` | JWT |
 | Subscriptions | `GET /subscriptions/plans`, `GET /subscriptions/me`, `POST /subscriptions/subscribe`, `POST /subscriptions/cancel` | Plans public; remaining routes require JWT |
 | Playback | `POST /playback/sessions`, `DELETE /playback/sessions/{sessionId}` | JWT |
@@ -523,6 +523,6 @@ npm install
 npm run dev
 ```
 
-Open `http://127.0.0.1:5173`. Vite proxies `/api` requests to the Go API at `http://localhost:8080`, so the API does not need a separate CORS configuration. Run `npm run build` in `web` to validate and create the production bundle in `web/dist`.
+Open `http://127.0.0.1:5173`. Admin users can open the Catalog Studio from the Admin tab or directly at `/admin`; it supports title, artwork, genre, cast, season, episode, and stream-link management. Vite proxies `/api` requests to the Go API at `http://localhost:8080`, so the API does not need a separate CORS configuration. Run `npm run build` in `web` to validate and create the production bundle in `web/dist`.
 
 For the supplied branding, copy `logoOne.svg` to `web/public/logo-one.svg` and `logoTwo.svg` to `web/public/logo-two.svg`; see [`web/BRANDING.md`](web/BRANDING.md). Until the large logo is present, the header displays a Cinama wordmark. The demo UI is intentionally separate from the Go server; serve the production bundle with a static web host or reverse proxy.

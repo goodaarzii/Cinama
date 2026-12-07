@@ -55,7 +55,27 @@ type DeleteResourceUseCase interface {
 	Execute(context.Context, string) error
 }
 
+type ListAdminTitlesUseCase interface {
+	Execute(context.Context, application.TitleFilter, application.PageRequest, bool) ([]domain.Title, application.PageMetadata, error)
+}
+
+type GetAdminTitleUseCase interface {
+	Execute(context.Context, string) (domain.Title, error)
+}
+
+type ListAdminSeasonsUseCase interface {
+	Execute(context.Context, string, bool) ([]domain.Season, error)
+}
+
+type ListAdminEpisodesUseCase interface {
+	Execute(context.Context, string, bool) ([]domain.Episode, error)
+}
+
 type AdminUseCases struct {
+	ListTitles    ListAdminTitlesUseCase
+	GetTitle      GetAdminTitleUseCase
+	ListSeasons   ListAdminSeasonsUseCase
+	ListEpisodes  ListAdminEpisodesUseCase
 	CreateTitle   CreateTitleUseCase
 	CreateGenre   CreateGenreUseCase
 	CreatePerson  CreatePersonUseCase
@@ -74,6 +94,10 @@ type AdminUseCases struct {
 }
 
 type AdminHandler struct {
+	listTitles    ListAdminTitlesUseCase
+	getTitle      GetAdminTitleUseCase
+	listSeasons   ListAdminSeasonsUseCase
+	listEpisodes  ListAdminEpisodesUseCase
 	createTitle   CreateTitleUseCase
 	createGenre   CreateGenreUseCase
 	createPerson  CreatePersonUseCase
@@ -93,6 +117,10 @@ type AdminHandler struct {
 
 func NewAdminHandler(useCases AdminUseCases) *AdminHandler {
 	return &AdminHandler{
+		listTitles:    useCases.ListTitles,
+		getTitle:      useCases.GetTitle,
+		listSeasons:   useCases.ListSeasons,
+		listEpisodes:  useCases.ListEpisodes,
 		createTitle:   useCases.CreateTitle,
 		createGenre:   useCases.CreateGenre,
 		createPerson:  useCases.CreatePerson,

@@ -637,6 +637,25 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
   /api/v1/admin/catalog/titles:
+    get:
+      tags: [Catalog administration]
+      summary: Search titles for the admin editor
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: type, in: query, schema: { type: string, enum: [movie, series] } }
+        - { name: include_archived, in: query, schema: { type: boolean, default: false } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: page_size, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        '200':
+          description: Paginated admin title results, including video URLs.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminTitlePage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     post:
       tags: [Catalog administration]
       summary: Create a movie or series
@@ -660,6 +679,19 @@ paths:
   /api/v1/admin/catalog/titles/{titleId}:
     parameters:
       - $ref: '#/components/parameters/TitleId'
+    get:
+      tags: [Catalog administration]
+      summary: Get full title data for editing
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Title details with genre/cast links, archive state, and admin-only movie stream URL.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminTitle' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
     patch:
       tags: [Catalog administration]
       summary: Partially update a title
@@ -696,6 +728,26 @@ paths:
   /api/v1/admin/catalog/titles/{titleId}/seasons:
     parameters:
       - $ref: '#/components/parameters/TitleId'
+    get:
+      tags: [Catalog administration]
+      summary: List seasons for title editing
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: include_archived, in: query, schema: { type: boolean, default: false } }
+      responses:
+        '200':
+          description: Seasons, including archive state when requested.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [seasons]
+                properties:
+                  seasons: { type: array, items: { $ref: '#/components/schemas/Season' } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
     post:
       tags: [Catalog administration]
       summary: Create a season for a series
@@ -760,6 +812,26 @@ paths:
   /api/v1/admin/catalog/seasons/{seasonId}/episodes:
     parameters:
       - $ref: '#/components/parameters/SeasonId'
+    get:
+      tags: [Catalog administration]
+      summary: List episodes for season editing
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: include_archived, in: query, schema: { type: boolean, default: false } }
+      responses:
+        '200':
+          description: Episodes, including archive state and stream URLs.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [episodes]
+                properties:
+                  episodes: { type: array, items: { $ref: '#/components/schemas/AdminEpisode' } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
     post:
       tags: [Catalog administration]
       summary: Create an episode in a season
@@ -1338,6 +1410,18 @@ components:
         archived: { type: boolean }
         genres: { type: array, items: { $ref: '#/components/schemas/Genre' } }
         cast: { type: array, items: { $ref: '#/components/schemas/CastMember' } }
+    AdminTitle:
+      allOf:
+        - { $ref: '#/components/schemas/Title' }
+        - type: object
+          properties:
+            video_url: { type: [string, 'null'], format: uri, description: Available only on admin responses; playback access should use the Playback API. }
+    AdminTitlePage:
+      type: object
+      required: [titles, pagination]
+      properties:
+        titles: { type: array, items: { $ref: '#/components/schemas/AdminTitle' } }
+        pagination: { $ref: '#/components/schemas/Pagination' }
     Season:
       type: object
       required: [id, title_id, season_number, name, release_date, created_at, updated_at, archived]
@@ -1364,6 +1448,12 @@ components:
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
         archived: { type: boolean }
+    AdminEpisode:
+      allOf:
+        - { $ref: '#/components/schemas/Episode' }
+        - type: object
+          properties:
+            video_url: { type: [string, 'null'], format: uri, description: Available only on admin responses; playback access should use the Playback API. }
     CatalogImage:
       type: object
       required: [id, owner_type, owner_id, image_type, url, alt_text, attribution, source_url, license, sort_order, is_primary, created_at, updated_at]

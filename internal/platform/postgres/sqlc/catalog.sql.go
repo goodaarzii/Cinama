@@ -131,6 +131,29 @@ func (q *Queries) CatalogImageOwnerVisible(ctx context.Context, arg CatalogImage
 	return is_visible, err
 }
 
+const countAdminCatalogTitles = `-- name: CountAdminCatalogTitles :one
+SELECT COUNT(*)::bigint
+FROM titles AS t
+WHERE ($1::text IS NULL
+       OR t.title ILIKE '%' || $1::text || '%'
+       OR t.description ILIKE '%' || $1::text || '%')
+  AND ($2::text IS NULL OR t.type = $2::text)
+  AND ($3::boolean OR t.archived_at IS NULL)
+`
+
+type CountAdminCatalogTitlesParams struct {
+	Search          pgtype.Text `json:"search"`
+	ContentType     pgtype.Text `json:"content_type"`
+	IncludeArchived bool        `json:"include_archived"`
+}
+
+func (q *Queries) CountAdminCatalogTitles(ctx context.Context, arg CountAdminCatalogTitlesParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countAdminCatalogTitles, arg.Search, arg.ContentType, arg.IncludeArchived)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countCatalogPeople = `-- name: CountCatalogPeople :one
 SELECT COUNT(*)::bigint
 FROM people
@@ -589,6 +612,107 @@ func (q *Queries) DeleteCatalogTitleGenres(ctx context.Context, titleID pgtype.U
 	return err
 }
 
+const getAdminCatalogTitleByID = `-- name: GetAdminCatalogTitleByID :one
+SELECT
+    t.id::text AS id,
+    t.type,
+    t.title,
+    t.description,
+    t.release_date,
+    t.runtime_minutes,
+    t.maturity_rating,
+    COALESCE((SELECT ci.url FROM catalog_images AS ci
+              WHERE ci.title_id = t.id AND ci.image_type = 'poster' AND ci.is_primary LIMIT 1), '')::text AS poster_url,
+    COALESCE((SELECT ci.url FROM catalog_images AS ci
+              WHERE ci.title_id = t.id AND ci.image_type = 'backdrop' AND ci.is_primary LIMIT 1), '')::text AS backdrop_url,
+    t.video_url,
+    t.created_at,
+    t.updated_at,
+    t.archived_at
+FROM titles AS t
+WHERE t.id = $1::uuid
+LIMIT 1
+`
+
+type GetAdminCatalogTitleByIDRow struct {
+	ID             string             `json:"id"`
+	Type           string             `json:"type"`
+	Title          string             `json:"title"`
+	Description    string             `json:"description"`
+	ReleaseDate    pgtype.Date        `json:"release_date"`
+	RuntimeMinutes pgtype.Int4        `json:"runtime_minutes"`
+	MaturityRating pgtype.Text        `json:"maturity_rating"`
+	PosterUrl      string             `json:"poster_url"`
+	BackdropUrl    string             `json:"backdrop_url"`
+	VideoUrl       pgtype.Text        `json:"video_url"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+	ArchivedAt     pgtype.Timestamptz `json:"archived_at"`
+}
+
+func (q *Queries) GetAdminCatalogTitleByID(ctx context.Context, id pgtype.UUID) (GetAdminCatalogTitleByIDRow, error) {
+	row := q.db.QueryRow(ctx, getAdminCatalogTitleByID, id)
+	var i GetAdminCatalogTitleByIDRow
+	err := row.Scan(
+		&i.ID,
+		&i.Type,
+		&i.Title,
+		&i.Description,
+		&i.ReleaseDate,
+		&i.RuntimeMinutes,
+		&i.MaturityRating,
+		&i.PosterUrl,
+		&i.BackdropUrl,
+		&i.VideoUrl,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.ArchivedAt,
+	)
+	return i, err
+}
+
+const getAdminSeasonByID = `-- name: GetAdminSeasonByID :one
+SELECT
+    s.id::text AS id,
+    s.title_id::text AS title_id,
+    s.season_number,
+    s.name,
+    s.release_date,
+    s.created_at,
+    s.updated_at,
+    s.archived_at
+FROM seasons AS s
+WHERE s.id = $1::uuid
+LIMIT 1
+`
+
+type GetAdminSeasonByIDRow struct {
+	ID           string             `json:"id"`
+	TitleID      string             `json:"title_id"`
+	SeasonNumber int32              `json:"season_number"`
+	Name         string             `json:"name"`
+	ReleaseDate  pgtype.Date        `json:"release_date"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+	ArchivedAt   pgtype.Timestamptz `json:"archived_at"`
+}
+
+func (q *Queries) GetAdminSeasonByID(ctx context.Context, id pgtype.UUID) (GetAdminSeasonByIDRow, error) {
+	row := q.db.QueryRow(ctx, getAdminSeasonByID, id)
+	var i GetAdminSeasonByIDRow
+	err := row.Scan(
+		&i.ID,
+		&i.TitleID,
+		&i.SeasonNumber,
+		&i.Name,
+		&i.ReleaseDate,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.ArchivedAt,
+	)
+	return i, err
+}
+
 const getCatalogGenreByID = `-- name: GetCatalogGenreByID :one
 SELECT id::text AS id, name, slug
 FROM genres
@@ -730,6 +854,229 @@ func (q *Queries) GetSeasonByID(ctx context.Context, id pgtype.UUID) (GetSeasonB
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const listAdminCatalogTitles = `-- name: ListAdminCatalogTitles :many
+SELECT
+    t.id::text AS id,
+    t.type,
+    t.title,
+    t.description,
+    t.release_date,
+    t.runtime_minutes,
+    t.maturity_rating,
+    COALESCE((SELECT ci.url FROM catalog_images AS ci
+              WHERE ci.title_id = t.id AND ci.image_type = 'poster' AND ci.is_primary LIMIT 1), '')::text AS poster_url,
+    COALESCE((SELECT ci.url FROM catalog_images AS ci
+              WHERE ci.title_id = t.id AND ci.image_type = 'backdrop' AND ci.is_primary LIMIT 1), '')::text AS backdrop_url,
+    t.video_url,
+    t.created_at,
+    t.updated_at,
+    t.archived_at
+FROM titles AS t
+WHERE ($1::text IS NULL
+       OR t.title ILIKE '%' || $1::text || '%'
+       OR t.description ILIKE '%' || $1::text || '%')
+  AND ($2::text IS NULL OR t.type = $2::text)
+  AND ($3::boolean OR t.archived_at IS NULL)
+ORDER BY LOWER(t.title), t.id
+LIMIT $5::integer
+OFFSET $4::bigint
+`
+
+type ListAdminCatalogTitlesParams struct {
+	Search          pgtype.Text `json:"search"`
+	ContentType     pgtype.Text `json:"content_type"`
+	IncludeArchived bool        `json:"include_archived"`
+	PageOffset      int64       `json:"page_offset"`
+	PageSize        int32       `json:"page_size"`
+}
+
+type ListAdminCatalogTitlesRow struct {
+	ID             string             `json:"id"`
+	Type           string             `json:"type"`
+	Title          string             `json:"title"`
+	Description    string             `json:"description"`
+	ReleaseDate    pgtype.Date        `json:"release_date"`
+	RuntimeMinutes pgtype.Int4        `json:"runtime_minutes"`
+	MaturityRating pgtype.Text        `json:"maturity_rating"`
+	PosterUrl      string             `json:"poster_url"`
+	BackdropUrl    string             `json:"backdrop_url"`
+	VideoUrl       pgtype.Text        `json:"video_url"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+	ArchivedAt     pgtype.Timestamptz `json:"archived_at"`
+}
+
+func (q *Queries) ListAdminCatalogTitles(ctx context.Context, arg ListAdminCatalogTitlesParams) ([]ListAdminCatalogTitlesRow, error) {
+	rows, err := q.db.Query(ctx, listAdminCatalogTitles,
+		arg.Search,
+		arg.ContentType,
+		arg.IncludeArchived,
+		arg.PageOffset,
+		arg.PageSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAdminCatalogTitlesRow
+	for rows.Next() {
+		var i ListAdminCatalogTitlesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Type,
+			&i.Title,
+			&i.Description,
+			&i.ReleaseDate,
+			&i.RuntimeMinutes,
+			&i.MaturityRating,
+			&i.PosterUrl,
+			&i.BackdropUrl,
+			&i.VideoUrl,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.ArchivedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAdminEpisodesBySeasonID = `-- name: ListAdminEpisodesBySeasonID :many
+SELECT
+    e.id::text AS id,
+    e.season_id::text AS season_id,
+    e.episode_number,
+    e.title,
+    e.description,
+    e.release_date,
+    e.runtime_minutes,
+    e.video_url,
+    e.created_at,
+    e.updated_at,
+    e.archived_at
+FROM episodes AS e
+WHERE e.season_id = $1::uuid
+  AND ($2::boolean OR e.archived_at IS NULL)
+ORDER BY e.episode_number, e.id
+`
+
+type ListAdminEpisodesBySeasonIDParams struct {
+	SeasonID        pgtype.UUID `json:"season_id"`
+	IncludeArchived bool        `json:"include_archived"`
+}
+
+type ListAdminEpisodesBySeasonIDRow struct {
+	ID             string             `json:"id"`
+	SeasonID       string             `json:"season_id"`
+	EpisodeNumber  int32              `json:"episode_number"`
+	Title          string             `json:"title"`
+	Description    string             `json:"description"`
+	ReleaseDate    pgtype.Date        `json:"release_date"`
+	RuntimeMinutes pgtype.Int4        `json:"runtime_minutes"`
+	VideoUrl       pgtype.Text        `json:"video_url"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+	ArchivedAt     pgtype.Timestamptz `json:"archived_at"`
+}
+
+func (q *Queries) ListAdminEpisodesBySeasonID(ctx context.Context, arg ListAdminEpisodesBySeasonIDParams) ([]ListAdminEpisodesBySeasonIDRow, error) {
+	rows, err := q.db.Query(ctx, listAdminEpisodesBySeasonID, arg.SeasonID, arg.IncludeArchived)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAdminEpisodesBySeasonIDRow
+	for rows.Next() {
+		var i ListAdminEpisodesBySeasonIDRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SeasonID,
+			&i.EpisodeNumber,
+			&i.Title,
+			&i.Description,
+			&i.ReleaseDate,
+			&i.RuntimeMinutes,
+			&i.VideoUrl,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.ArchivedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAdminSeasonsByTitleID = `-- name: ListAdminSeasonsByTitleID :many
+SELECT
+    s.id::text AS id,
+    s.title_id::text AS title_id,
+    s.season_number,
+    s.name,
+    s.release_date,
+    s.created_at,
+    s.updated_at,
+    s.archived_at
+FROM seasons AS s
+WHERE s.title_id = $1::uuid
+  AND ($2::boolean OR s.archived_at IS NULL)
+ORDER BY s.season_number, s.id
+`
+
+type ListAdminSeasonsByTitleIDParams struct {
+	TitleID         pgtype.UUID `json:"title_id"`
+	IncludeArchived bool        `json:"include_archived"`
+}
+
+type ListAdminSeasonsByTitleIDRow struct {
+	ID           string             `json:"id"`
+	TitleID      string             `json:"title_id"`
+	SeasonNumber int32              `json:"season_number"`
+	Name         string             `json:"name"`
+	ReleaseDate  pgtype.Date        `json:"release_date"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+	ArchivedAt   pgtype.Timestamptz `json:"archived_at"`
+}
+
+func (q *Queries) ListAdminSeasonsByTitleID(ctx context.Context, arg ListAdminSeasonsByTitleIDParams) ([]ListAdminSeasonsByTitleIDRow, error) {
+	rows, err := q.db.Query(ctx, listAdminSeasonsByTitleID, arg.TitleID, arg.IncludeArchived)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAdminSeasonsByTitleIDRow
+	for rows.Next() {
+		var i ListAdminSeasonsByTitleIDRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.TitleID,
+			&i.SeasonNumber,
+			&i.Name,
+			&i.ReleaseDate,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.ArchivedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listCatalogImagesByOwner = `-- name: ListCatalogImagesByOwner :many

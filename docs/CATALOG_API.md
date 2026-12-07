@@ -1,6 +1,6 @@
 # Catalog API
 
-Catalog browsing endpoints are public. Catalog create, update, and delete endpoints require a valid JWT for an account whose database role is `admin`; the role is checked on every write request.
+Catalog browsing endpoints are public. Admin Catalog read and write endpoints require a valid JWT for an account whose database role is `admin`; the role is checked on every admin request. Admin reads include archived records when requested and expose stream URLs needed by the editor; public responses never include stream URLs.
 
 Apply the schema and user-role migrations with `task migrate:up`. A new database has no catalog entries; you can either use the admin endpoints below or execute `seeds/catalog_demo.sql` against the same database used by the API. The fixture is safe to run more than once and creates a sample movie, series, genres, cast, season, and episodes.
 
@@ -19,6 +19,10 @@ The API base URL is `http://localhost:8080/api/v1`.
 | `GET` | `/catalog/people` | Search and page people |
 | `GET` | `/catalog/people/{personId}` | Person biography and image URL |
 | `GET` | `/catalog/{ownerType}/{ownerId}/images` | List a Catalog item's images |
+| `GET` | `/admin/catalog/titles` | Search and page titles for the admin editor; optionally include archived records (admin) |
+| `GET` | `/admin/catalog/titles/{titleId}` | Load complete title, genre/cast links, archive state, and movie video URL for editing (admin) |
+| `GET` | `/admin/catalog/titles/{titleId}/seasons` | List seasons, optionally including archived seasons (admin) |
+| `GET` | `/admin/catalog/seasons/{seasonId}/episodes` | List episodes and their video URLs, optionally including archived episodes (admin) |
 | `POST` | `/admin/catalog/genres` | Create a genre (admin) |
 | `POST` | `/admin/catalog/people` | Create a person (admin) |
 | `POST` | `/admin/catalog/titles` | Create a movie or series, optionally with genre and cast links (admin) |
@@ -39,6 +43,8 @@ The API base URL is `http://localhost:8080/api/v1`.
 | `DELETE` | `/admin/catalog/images/{imageId}` | Delete an image record (admin) |
 
 All admin requests use `Authorization: Bearer {{token}}` and `Content-Type: application/json`. Create genres and people first if the title needs them; use their returned IDs in `genre_ids` and `cast[].person_id`. Dates use `YYYY-MM-DD`; image and video links must be absolute `http://` or `https://` URLs. Title creation and its genre/cast links are saved in one transaction.
+
+The React admin workspace is available at `/admin` when using the web client. It supports searchable title editing, genre/cast assignment, primary poster and backdrop URLs, movie stream URLs, series seasons and episode streams, plus separate genre and people maintenance. Its Admin navigation entry is shown for admin accounts; the API still independently enforces the admin role. Archived titles are included in the editor only when its archived filter is enabled. Admin title list query parameters are `q`, `type`, `include_archived`, `page`, and `page_size`.
 
 Example request bodies:
 

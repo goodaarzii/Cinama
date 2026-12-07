@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { api, ApiError, type Episode, type Genre, type PlaybackSession, type Profile, type Review, type SavedTitle, type Season, type SubscriptionStatus, type Title, type User } from "./api";
+import AdminPanel from "./AdminPanel";
 
 type Collection = "favorites" | "watchlist";
-type Page = "discover" | "movies" | "series" | "favorites" | "watchlist" | "profile";
+type Page = "discover" | "movies" | "series" | "favorites" | "watchlist" | "profile" | "admin";
 type Intent =
   | { kind: "play"; contentType: "movie" | "episode"; contentID: string; title: string }
   | { kind: "collection"; collection: Collection; titleID: string }
@@ -16,7 +17,7 @@ export default function App() {
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [selectedProfile, setSelectedProfile] = useState<Profile | null>(null);
-  const [page, setPage] = useState<Page>("discover");
+  const [page, setPage] = useState<Page>(() => window.location.pathname === "/admin" ? "admin" : "discover");
   const [titles, setTitles] = useState<Title[]>([]);
   const [genres, setGenres] = useState<Genre[]>([]);
   const [search, setSearch] = useState("");
@@ -90,7 +91,16 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (page === "favorites" || page === "watchlist" || page === "profile") {
+    function syncPage() {
+      setPage(window.location.pathname === "/admin" ? "admin" : "discover");
+      setDetail(null);
+    }
+    window.addEventListener("popstate", syncPage);
+    return () => window.removeEventListener("popstate", syncPage);
+  }, []);
+
+  useEffect(() => {
+    if (page === "favorites" || page === "watchlist" || page === "profile" || page === "admin") {
       setLoadingTitles(false);
       return;
     }
@@ -178,6 +188,11 @@ export default function App() {
     setToast(message);
     window.setTimeout(() => setToast(""), 3600);
   }
+
+  const notifyAdmin = useCallback((message: string) => {
+    setToast(message);
+    window.setTimeout(() => setToast(""), 3600);
+  }, []);
 
   function openTitle(title: Title) {
     setDetailLoading(true);
@@ -422,6 +437,12 @@ export default function App() {
 
   function selectPage(nextPage: Page) {
     setDetail(null);
+    if (nextPage === "admin") {
+      if (window.location.pathname !== "/admin") window.history.pushState({}, "", "/admin");
+      setPage("admin");
+      return;
+    }
+    if (window.location.pathname === "/admin") window.history.pushState({}, "", "/");
     if (nextPage === "profile") {
       void beginIntent({ kind: "profile" });
       return;
@@ -434,6 +455,13 @@ export default function App() {
     setActivePage(1);
     setTitles([]);
     setGenreFilter("");
+  }
+
+  function signOut() {
+    localStorage.removeItem(tokenStorageKey);
+    if (user) localStorage.removeItem(`cinama:profile:${user.id}`);
+    if (window.location.pathname === "/admin") window.history.replaceState({}, "", "/");
+    setToken(null); setUser(null); setSelectedProfile(null); setFavorites([]); setWatchlist([]); setPage("discover");
   }
 
   function handleSearch(value: string) {
@@ -458,13 +486,14 @@ export default function App() {
           <NavButton active={page === "movies"} onClick={() => selectPage("movies")}>Movies</NavButton>
           <NavButton active={page === "series"} onClick={() => selectPage("series")}>Series</NavButton>
           <NavButton active={page === "profile"} onClick={() => selectPage("profile")}>Profile</NavButton>
+          {user?.role === "admin" && <NavButton active={page === "admin"} onClick={() => selectPage("admin")}>Admin</NavButton>}
         </nav>
         <div className="header-actions">
-          <label className="search-box" aria-label="Search movies and series">
+          {page !== "admin" && <label className="search-box" aria-label="Search movies and series">
             <Icon name="search" size={18} />
             <input value={search} onChange={(event) => handleSearch(event.target.value)} placeholder="Search titles..." />
             {search && <button className="icon-button search-clear" onClick={() => handleSearch("")} aria-label="Clear search"><Icon name="close" size={15} /></button>}
-          </label>
+          </label>}
           {user ? (
             <div className="account-actions">
               <button className="profile-chip" onClick={() => void openProfilePicker(null)} title="Switch profile">
@@ -472,12 +501,7 @@ export default function App() {
                 <span className="profile-chip-name">{selectedProfile?.name ?? "Choose profile"}</span>
                 <Icon name="chevron" size={14} />
               </button>
-              <button className="icon-button logout-button" onClick={() => {
-                localStorage.removeItem(tokenStorageKey);
-                if (user) localStorage.removeItem(`cinama:profile:${user.id}`);
-                setToken(null); setUser(null); setSelectedProfile(null); setFavorites([]); setWatchlist([]); setPage("discover");
-                showToast("You have signed out");
-              }} aria-label="Sign out" title="Sign out"><Icon name="logout" size={17} /></button>
+              <button className="icon-button logout-button" onClick={signOut} aria-label="Sign out" title="Sign out"><Icon name="logout" size={17} /></button>
             </div>
           ) : (
             <button className="button button-outline sign-in-button" onClick={() => { setIntent(null); setModal("auth"); }}>Sign in</button>
@@ -488,7 +512,9 @@ export default function App() {
       <main>
         <div className="demo-banner"><span className="demo-dot" /> A little cinema, a lot of learning <span className="demo-divider">·</span> <strong>Demo project</strong></div>
 
-        {detail ? (
+        {page === "admin" ? (
+          user?.role === "admin" && token ? <AdminPanel token={token} onBack={() => selectPage("discover")} onSignOut={signOut} onNotify={notifyAdmin} /> : <section className="admin-access-denied"><p className="eyebrow">RESTRICTED AREA</p><h1>Admin access required</h1><p>This catalog studio is only available to accounts with the admin role.</p><div>{!user ? <button className="button button-primary" onClick={() => { setIntent(null); setModal("auth"); }}>Sign in</button> : <button className="button button-outline" onClick={() => selectPage("discover")}>Back to Cinama</button>}</div></section>
+        ) : detail ? (
           <TitleDetails key={detail.id} title={detail} token={token} profile={selectedProfile} loading={detailLoading || seasonsLoading} seasons={seasons} episodesBySeason={episodesBySeason} expandedSeason={expandedSeason} onExpandSeason={async (season) => {
             if (expandedSeason === season.id) { setExpandedSeason(null); return; }
             setExpandedSeason(season.id);

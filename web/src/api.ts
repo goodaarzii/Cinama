@@ -29,10 +29,29 @@ export interface Title {
   cast?: CastMember[];
 }
 
+export interface AdminTitle extends Title {
+  video_url?: string | null;
+  archived: boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface AdminTitlePage {
+  titles: AdminTitle[];
+  pagination: PageMetadata;
+}
+
 export interface Genre {
   id: string;
   name: string;
   slug: string;
+}
+
+export interface Person {
+  id: string;
+  name: string;
+  biography: string;
+  profile_image_url?: string;
 }
 
 export interface CastMember {
@@ -117,6 +136,7 @@ export interface Season {
   season_number: number;
   name: string;
   release_date?: string | null;
+  archived?: boolean;
 }
 
 export interface Episode {
@@ -127,6 +147,29 @@ export interface Episode {
   description: string;
   release_date?: string | null;
   runtime_minutes?: number;
+  video_url?: string | null;
+  archived?: boolean;
+}
+
+export interface CatalogImage {
+  id: string;
+  owner_type: string;
+  owner_id: string;
+  image_type: string;
+  url: string;
+  alt_text: string;
+  attribution: string;
+  source_url: string;
+  license: string;
+  sort_order: number;
+  is_primary: boolean;
+}
+
+export interface AdminCastInput {
+  person_id: string;
+  role: string;
+  character_name?: string | null;
+  billing_order: number;
 }
 
 export class ApiError extends Error {
@@ -306,5 +349,96 @@ export const api = {
       `/playback/sessions/${encodeURIComponent(sessionID)}`,
       { method: "DELETE", token },
     );
+  },
+  listAdminTitles(token: string, filters: { q?: string; type?: string; includeArchived?: boolean; page?: number } = {}) {
+    return request<AdminTitlePage>(`/admin/catalog/titles${queryString({
+      q: filters.q,
+      type: filters.type,
+      include_archived: filters.includeArchived ? "true" : undefined,
+      page: filters.page ?? 1,
+      page_size: 30,
+    })}`, { token });
+  },
+  getAdminTitle(token: string, id: string) {
+    return request<AdminTitle>(`/admin/catalog/titles/${encodeURIComponent(id)}`, { token });
+  },
+  createAdminTitle(token: string, body: {
+    type: "movie" | "series";
+    title: string;
+    description: string;
+    release_date: string;
+    runtime_minutes?: number | null;
+    maturity_rating?: string | null;
+    video_url?: string | null;
+    genre_ids: string[];
+    cast: AdminCastInput[];
+  }) {
+    return request<AdminTitle>("/admin/catalog/titles", { method: "POST", token, body });
+  },
+  updateAdminTitle(token: string, id: string, body: Record<string, unknown>) {
+    return request<AdminTitle>(`/admin/catalog/titles/${encodeURIComponent(id)}`, { method: "PATCH", token, body });
+  },
+  createAdminGenre(token: string, name: string, slug: string) {
+    return request<Genre>("/admin/catalog/genres", { method: "POST", token, body: { name, slug } });
+  },
+  updateAdminGenre(token: string, id: string, body: { name?: string; slug?: string }) {
+    return request<Genre>(`/admin/catalog/genres/${encodeURIComponent(id)}`, { method: "PATCH", token, body });
+  },
+  deleteAdminGenre(token: string, id: string) {
+    return request<{ success: boolean; message: string }>(`/admin/catalog/genres/${encodeURIComponent(id)}`, { method: "DELETE", token });
+  },
+  listPeople(q = "", page = 1) {
+    return request<{ people: Person[]; pagination: PageMetadata }>(`/catalog/people${queryString({ q, page, page_size: 50 })}`);
+  },
+  createAdminPerson(token: string, name: string, biography: string) {
+    return request<Person>("/admin/catalog/people", { method: "POST", token, body: { name, biography } });
+  },
+  updateAdminPerson(token: string, id: string, body: { name?: string; biography?: string }) {
+    return request<Person>(`/admin/catalog/people/${encodeURIComponent(id)}`, { method: "PATCH", token, body });
+  },
+  deleteAdminPerson(token: string, id: string) {
+    return request<{ success: boolean; message: string }>(`/admin/catalog/people/${encodeURIComponent(id)}`, { method: "DELETE", token });
+  },
+  listAdminSeasons(token: string, titleID: string, includeArchived = false) {
+    return request<{ seasons: Season[] }>(`/admin/catalog/titles/${encodeURIComponent(titleID)}/seasons${queryString({ include_archived: includeArchived ? "true" : undefined })}`, { token });
+  },
+  createAdminSeason(token: string, titleID: string, body: { season_number: number; name: string; release_date?: string | null }) {
+    return request<Season>(`/admin/catalog/titles/${encodeURIComponent(titleID)}/seasons`, { method: "POST", token, body });
+  },
+  updateAdminSeason(token: string, id: string, body: Record<string, unknown>) {
+    return request<Season>(`/admin/catalog/seasons/${encodeURIComponent(id)}`, { method: "PATCH", token, body });
+  },
+  deleteAdminSeason(token: string, id: string) {
+    return request<{ success: boolean; message: string }>(`/admin/catalog/seasons/${encodeURIComponent(id)}`, { method: "DELETE", token });
+  },
+  listAdminEpisodes(token: string, seasonID: string, includeArchived = false) {
+    return request<{ episodes: Episode[] }>(`/admin/catalog/seasons/${encodeURIComponent(seasonID)}/episodes${queryString({ include_archived: includeArchived ? "true" : undefined })}`, { token });
+  },
+  createAdminEpisode(token: string, seasonID: string, body: {
+    episode_number: number; title: string; description: string; release_date?: string | null;
+    runtime_minutes?: number | null; video_url?: string | null;
+  }) {
+    return request<Episode>(`/admin/catalog/seasons/${encodeURIComponent(seasonID)}/episodes`, { method: "POST", token, body });
+  },
+  updateAdminEpisode(token: string, id: string, body: Record<string, unknown>) {
+    return request<Episode>(`/admin/catalog/episodes/${encodeURIComponent(id)}`, { method: "PATCH", token, body });
+  },
+  deleteAdminEpisode(token: string, id: string) {
+    return request<{ success: boolean; message: string }>(`/admin/catalog/episodes/${encodeURIComponent(id)}`, { method: "DELETE", token });
+  },
+  listCatalogImages(ownerType: string, ownerID: string) {
+    return request<{ images: CatalogImage[] }>(`/catalog/${encodeURIComponent(ownerType)}/${encodeURIComponent(ownerID)}/images`);
+  },
+  createAdminImage(token: string, ownerType: string, ownerID: string, body: {
+    image_type: string; url: string; alt_text?: string; attribution?: string; source_url?: string;
+    license?: string; sort_order?: number; is_primary?: boolean;
+  }) {
+    return request<CatalogImage>(`/admin/catalog/${encodeURIComponent(ownerType)}/${encodeURIComponent(ownerID)}/images`, { method: "POST", token, body });
+  },
+  updateAdminImage(token: string, id: string, body: Record<string, unknown>) {
+    return request<CatalogImage>(`/admin/catalog/images/${encodeURIComponent(id)}`, { method: "PATCH", token, body });
+  },
+  deleteAdminImage(token: string, id: string) {
+    return request<{ success: boolean; message: string }>(`/admin/catalog/images/${encodeURIComponent(id)}`, { method: "DELETE", token });
   },
 };

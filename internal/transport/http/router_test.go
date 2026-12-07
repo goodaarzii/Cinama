@@ -68,6 +68,11 @@ func TestAdminCatalogWritesRequireAdminAuthentication(t *testing.T) {
 	}{
 		{name: "create without token", method: http.MethodPost, path: "/api/v1/admin/catalog/titles", status: http.StatusUnauthorized},
 		{name: "create as regular user", method: http.MethodPost, path: "/api/v1/admin/catalog/titles", authorization: "Bearer regular-user-token", status: http.StatusForbidden},
+		{name: "admin title list without token", method: http.MethodGet, path: "/api/v1/admin/catalog/titles", status: http.StatusUnauthorized},
+		{name: "admin title list as regular user", method: http.MethodGet, path: "/api/v1/admin/catalog/titles", authorization: "Bearer regular-user-token", status: http.StatusForbidden},
+		{name: "admin title detail without token", method: http.MethodGet, path: "/api/v1/admin/catalog/titles/title-id", status: http.StatusUnauthorized},
+		{name: "admin series reads without token", method: http.MethodGet, path: "/api/v1/admin/catalog/titles/title-id/seasons?include_archived=true", status: http.StatusUnauthorized},
+		{name: "admin episodes without token", method: http.MethodGet, path: "/api/v1/admin/catalog/seasons/season-id/episodes?include_archived=true", status: http.StatusUnauthorized},
 		{name: "update without token", method: http.MethodPatch, path: "/api/v1/admin/catalog/titles/title-id", status: http.StatusUnauthorized},
 		{name: "update as regular user", method: http.MethodPatch, path: "/api/v1/admin/catalog/titles/title-id", authorization: "Bearer regular-user-token", status: http.StatusForbidden},
 		{name: "delete without token", method: http.MethodDelete, path: "/api/v1/admin/catalog/genres/genre-id", status: http.StatusUnauthorized},

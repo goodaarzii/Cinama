@@ -408,6 +408,110 @@ RETURNING
 UPDATE episodes SET archived_at = COALESCE(archived_at, NOW()), updated_at = NOW()
 WHERE id = sqlc.arg(id)::uuid;
 
+-- name: ListAdminCatalogTitles :many
+SELECT
+    t.id::text AS id,
+    t.type,
+    t.title,
+    t.description,
+    t.release_date,
+    t.runtime_minutes,
+    t.maturity_rating,
+    COALESCE((SELECT ci.url FROM catalog_images AS ci
+              WHERE ci.title_id = t.id AND ci.image_type = 'poster' AND ci.is_primary LIMIT 1), '')::text AS poster_url,
+    COALESCE((SELECT ci.url FROM catalog_images AS ci
+              WHERE ci.title_id = t.id AND ci.image_type = 'backdrop' AND ci.is_primary LIMIT 1), '')::text AS backdrop_url,
+    t.video_url,
+    t.created_at,
+    t.updated_at,
+    t.archived_at
+FROM titles AS t
+WHERE (sqlc.narg('search')::text IS NULL
+       OR t.title ILIKE '%' || sqlc.narg('search')::text || '%'
+       OR t.description ILIKE '%' || sqlc.narg('search')::text || '%')
+  AND (sqlc.narg('content_type')::text IS NULL OR t.type = sqlc.narg('content_type')::text)
+  AND (sqlc.arg('include_archived')::boolean OR t.archived_at IS NULL)
+ORDER BY LOWER(t.title), t.id
+LIMIT sqlc.arg(page_size)::integer
+OFFSET sqlc.arg(page_offset)::bigint;
+
+-- name: CountAdminCatalogTitles :one
+SELECT COUNT(*)::bigint
+FROM titles AS t
+WHERE (sqlc.narg('search')::text IS NULL
+       OR t.title ILIKE '%' || sqlc.narg('search')::text || '%'
+       OR t.description ILIKE '%' || sqlc.narg('search')::text || '%')
+  AND (sqlc.narg('content_type')::text IS NULL OR t.type = sqlc.narg('content_type')::text)
+  AND (sqlc.arg('include_archived')::boolean OR t.archived_at IS NULL);
+
+-- name: GetAdminCatalogTitleByID :one
+SELECT
+    t.id::text AS id,
+    t.type,
+    t.title,
+    t.description,
+    t.release_date,
+    t.runtime_minutes,
+    t.maturity_rating,
+    COALESCE((SELECT ci.url FROM catalog_images AS ci
+              WHERE ci.title_id = t.id AND ci.image_type = 'poster' AND ci.is_primary LIMIT 1), '')::text AS poster_url,
+    COALESCE((SELECT ci.url FROM catalog_images AS ci
+              WHERE ci.title_id = t.id AND ci.image_type = 'backdrop' AND ci.is_primary LIMIT 1), '')::text AS backdrop_url,
+    t.video_url,
+    t.created_at,
+    t.updated_at,
+    t.archived_at
+FROM titles AS t
+WHERE t.id = sqlc.arg(id)::uuid
+LIMIT 1;
+
+-- name: ListAdminSeasonsByTitleID :many
+SELECT
+    s.id::text AS id,
+    s.title_id::text AS title_id,
+    s.season_number,
+    s.name,
+    s.release_date,
+    s.created_at,
+    s.updated_at,
+    s.archived_at
+FROM seasons AS s
+WHERE s.title_id = sqlc.arg(title_id)::uuid
+  AND (sqlc.arg(include_archived)::boolean OR s.archived_at IS NULL)
+ORDER BY s.season_number, s.id;
+
+-- name: GetAdminSeasonByID :one
+SELECT
+    s.id::text AS id,
+    s.title_id::text AS title_id,
+    s.season_number,
+    s.name,
+    s.release_date,
+    s.created_at,
+    s.updated_at,
+    s.archived_at
+FROM seasons AS s
+WHERE s.id = sqlc.arg(id)::uuid
+LIMIT 1;
+
+-- name: ListAdminEpisodesBySeasonID :many
+SELECT
+    e.id::text AS id,
+    e.season_id::text AS season_id,
+    e.episode_number,
+    e.title,
+    e.description,
+    e.release_date,
+    e.runtime_minutes,
+    e.video_url,
+    e.created_at,
+    e.updated_at,
+    e.archived_at
+FROM episodes AS e
+WHERE e.season_id = sqlc.arg(season_id)::uuid
+  AND (sqlc.arg(include_archived)::boolean OR e.archived_at IS NULL)
+ORDER BY e.episode_number, e.id;
+
 -- name: CatalogImageOwnerVisible :one
 SELECT CASE sqlc.arg(owner_type)::text
     WHEN 'title' THEN EXISTS (

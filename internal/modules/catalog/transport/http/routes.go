@@ -17,6 +17,10 @@ func RegisterImageRoutes(group *gin.RouterGroup, handler *ImageHandler) {
 }
 
 func RegisterAdminRoutes(group *gin.RouterGroup, handler *AdminHandler) {
+	group.GET("/titles", handler.ListTitles)
+	group.GET("/titles/:titleID", handler.GetTitle)
+	group.GET("/titles/:titleID/seasons", handler.ListSeasons)
+	group.GET("/seasons/:seasonID/episodes", handler.ListEpisodes)
 	group.POST("/titles", handler.CreateTitle)
 	group.POST("/genres", handler.CreateGenre)
 	group.POST("/people", handler.CreatePerson)
