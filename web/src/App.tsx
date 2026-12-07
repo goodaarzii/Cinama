@@ -21,6 +21,9 @@ export default function App() {
   const [titles, setTitles] = useState<Title[]>([]);
   const [featuredTitles, setFeaturedTitles] = useState<Title[]>([]);
   const [genres, setGenres] = useState<Genre[]>([]);
+  const [genresLoading, setGenresLoading] = useState(true);
+  const [genresError, setGenresError] = useState("");
+  const [genresReloadKey, setGenresReloadKey] = useState(0);
   const [search, setSearch] = useState("");
   const [genreFilter, setGenreFilter] = useState("");
   const [activePage, setActivePage] = useState(1);
@@ -101,7 +104,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (page === "favorites" || page === "watchlist" || page === "profile" || page === "admin") {
+    if (page === "favorites" || page === "watchlist" || page === "profile" || page === "admin" || (page === "discover" && !search.trim() && !genreFilter)) {
       setLoadingTitles(false);
       return;
     }
@@ -137,13 +140,19 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
+    setGenresLoading(true);
+    setGenresError("");
     api.listGenres().then((result) => {
       if (active) setGenres(result.genres);
-    }).catch(() => undefined);
+    }).catch((error: unknown) => {
+      if (active) setGenresError(errorMessage(error));
+    }).finally(() => {
+      if (active) setGenresLoading(false);
+    });
     return () => {
       active = false;
     };
-  }, []);
+  }, [genresReloadKey]);
 
   useEffect(() => {
     if (page === "admin") return;
@@ -482,9 +491,11 @@ export default function App() {
   }
 
   const visibleTitles = page === "favorites" ? favorites : page === "watchlist" ? watchlist : titles;
+  const selectedGenre = genres.find((genre) => genre.slug === genreFilter);
   const activeTitle = titles[0];
   const featuredSlides = featuredTitles.length > 0 ? featuredTitles : activeTitle ? [activeTitle] : [];
   const isFiltering = Boolean(search.trim() || genreFilter || page === "movies" || page === "series");
+  const isHomeFeed = page === "discover" && !isFiltering;
 
   return (
     <div className="app-shell">
@@ -561,12 +572,33 @@ export default function App() {
           onPlayTitle={(title) => startTitlePlay(title, beginIntent)}
         />}
 
+        {isHomeFeed ? (
+          <GenreHomeFeed
+            genres={genres}
+            genresLoading={genresLoading}
+            genresError={genresError}
+            onRetryGenres={() => setGenresReloadKey((current) => current + 1)}
+            onShowAll={(genre) => {
+              setDetail(null);
+              setSearch("");
+              setGenreFilter(genre.slug);
+              setActivePage(1);
+              setTitles([]);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            onOpenTitle={openTitle}
+            onPlay={(title) => startTitlePlay(title, beginIntent)}
+            onSave={(titleID, collection) => void beginIntent({ kind: "collection", titleID, collection })}
+            favorites={favorites}
+            watchlist={watchlist}
+          />
+        ) : (
         <section className={`catalog-section ${page === "discover" && !isFiltering && featuredSlides.length > 0 ? "catalog-after-hero" : "catalog-compact"}`}>
           <div className="section-heading">
             <div>
               <p className="eyebrow">{page === "favorites" || page === "watchlist" ? "YOUR COLLECTION" : isFiltering ? "FIND YOUR NEXT WATCH" : "THE CINAMA COLLECTION"}</p>
-              <h2>{sectionTitle(page, search)}</h2>
-              <p className="section-subtitle">{sectionDescription(page, visibleTitles.length, user !== null)}</p>
+              <h2>{sectionTitle(page, search, selectedGenre?.name)}</h2>
+              <p className="section-subtitle">{sectionDescription(page, visibleTitles.length, user !== null, selectedGenre?.name)}</p>
             </div>
             {page === "favorites" || page === "watchlist" ? (
               <div className="collection-switcher">
@@ -603,6 +635,7 @@ export default function App() {
             </>
           )}
         </section>
+        )}
           </>
         )}
       </main>
@@ -626,17 +659,19 @@ function startTitlePlay(title: Title, beginIntent: (intent: Intent) => Promise<v
   }
 }
 
-function sectionTitle(page: Page, search: string) {
+function sectionTitle(page: Page, search: string, genreName?: string) {
   if (page === "favorites") return "Favourites";
   if (page === "watchlist") return "Your watchlist";
   if (search.trim()) return `Results for “${search.trim()}”`;
+  if (genreName) return `${genreName} collection`;
   if (page === "movies") return "Films worth the evening";
   if (page === "series") return "Stories that stay with you";
   return "Find something unforgettable";
 }
 
-function sectionDescription(page: Page, count: number, authenticated: boolean) {
+function sectionDescription(page: Page, count: number, authenticated: boolean, genreName?: string) {
   if (page === "favorites" || page === "watchlist") return authenticated ? "Just for your selected profile." : "A space for the stories you want to keep close.";
+  if (genreName) return `Browse the full collection of ${genreName.toLowerCase()} movies and series.`;
   if (page === "movies") return "A hand-picked place to start your next movie night.";
   if (page === "series") return "Settle in with a series you’ll want to keep watching.";
   return count ? "Thoughtful picks for the next time you press play." : "Browse a growing library of films and series.";
@@ -874,6 +909,141 @@ function ProfileCollectionRow({
 function formatDate(value: string) {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+}
+
+function GenreHomeFeed({
+  genres,
+  genresLoading,
+  genresError,
+  onRetryGenres,
+  onShowAll,
+  onOpenTitle,
+  onPlay,
+  onSave,
+  favorites,
+  watchlist,
+}: {
+  genres: Genre[];
+  genresLoading: boolean;
+  genresError: string;
+  onRetryGenres: () => void;
+  onShowAll: (genre: Genre) => void;
+  onOpenTitle: (title: Title) => void;
+  onPlay: (title: Title) => void;
+  onSave: (id: string, collection: Collection) => void;
+  favorites: SavedTitle[];
+  watchlist: SavedTitle[];
+}) {
+  return <section className="home-feed">
+    <div className="home-feed-intro">
+      <p className="eyebrow">EXPLORE BY GENRE</p>
+      <h2>Find your next favorite</h2>
+      <p>Pick a mood and browse stories from across the Cinama collection.</p>
+    </div>
+    {!genresLoading && !genresError && genres.length > 0 && <div className="genre-row home-genre-row" aria-label="Jump to a genre">
+      {genres.map((genre) => <button key={genre.id} className="genre-chip" onClick={() => document.getElementById(`genre-shelf-${genre.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" })}>{genre.name}</button>)}
+    </div>}
+    {genresLoading ? (
+      <div className="home-feed-message"><span className="spinner" /> Loading genres…</div>
+    ) : genresError ? (
+      <div className="home-feed-message home-feed-error"><p>{genresError}</p><button className="button button-outline" onClick={onRetryGenres}>Try again</button></div>
+    ) : genres.length === 0 ? (
+      <div className="home-feed-message">No genres are available yet.</div>
+    ) : (
+      <div className="genre-shelves">
+        {genres.map((genre) => <GenreShelf
+          key={genre.id}
+          genre={genre}
+          onShowAll={onShowAll}
+          onOpenTitle={onOpenTitle}
+          onPlay={onPlay}
+          onSave={onSave}
+          favorites={favorites}
+          watchlist={watchlist}
+        />)}
+      </div>
+    )}
+  </section>;
+}
+
+function GenreShelf({
+  genre,
+  onShowAll,
+  onOpenTitle,
+  onPlay,
+  onSave,
+  favorites,
+  watchlist,
+}: {
+  genre: Genre;
+  onShowAll: (genre: Genre) => void;
+  onOpenTitle: (title: Title) => void;
+  onPlay: (title: Title) => void;
+  onSave: (id: string, collection: Collection) => void;
+  favorites: SavedTitle[];
+  watchlist: SavedTitle[];
+}) {
+  const shelfRef = useRef<HTMLElement | null>(null);
+  const [shouldLoad, setShouldLoad] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
+  const [titles, setTitles] = useState<Title[]>([]);
+  const [hasMore, setHasMore] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const shelf = shelfRef.current;
+    if (!shelf) return;
+    if (!("IntersectionObserver" in window)) {
+      setShouldLoad(true);
+      return;
+    }
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        setShouldLoad(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: "420px 0px" });
+    observer.observe(shelf);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!shouldLoad) return;
+    let active = true;
+    setLoading(true);
+    setError("");
+    api.listTitles({ genre: genre.slug, page: 1, pageSize: 9 })
+      .then((result) => {
+        if (!active) return;
+        setTitles(result.titles);
+        setHasMore(result.pagination.total_count > result.titles.length);
+        setLoaded(true);
+      })
+      .catch((loadError: unknown) => {
+        if (active) setError(errorMessage(loadError));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [genre.slug, retryKey, shouldLoad]);
+
+  if (loaded && !loading && !error && titles.length === 0) return null;
+
+  return <section className="genre-shelf" id={`genre-shelf-${genre.id}`} ref={shelfRef} aria-labelledby={`genre-${genre.id}`}>
+    <div className="genre-shelf-heading">
+      <div><p className="eyebrow">CINAMA COLLECTION</p><h3 id={`genre-${genre.id}`}>{genre.name}</h3></div>
+      {hasMore && <button className="genre-shelf-link" onClick={() => onShowAll(genre)}>See all <Icon name="arrow" size={16} /></button>}
+    </div>
+    {loading ? <div className="title-grid title-grid-row shelf-skeletons">{Array.from({ length: 5 }, (_, index) => <div className="skeleton-card" key={index}><div className="skeleton-poster" /><div className="skeleton-line" /><div className="skeleton-line short" /></div>)}</div> : null}
+    {!loading && error ? <div className="genre-shelf-message"><p>{error}</p><button className="button button-outline" onClick={() => setRetryKey((current) => current + 1)}>Retry</button></div> : null}
+    {!loading && !error && titles.length > 0 && <TitleGrid layout="row" titles={titles} onOpen={onOpenTitle} onPlay={onPlay} onSave={onSave} favorites={favorites} watchlist={watchlist} />}
+    {!shouldLoad && !loading && !loaded && <div className="genre-shelf-deferred"><span className="spinner" /> This shelf loads as you browse</div>}
+  </section>;
 }
 
 function TitleGrid({

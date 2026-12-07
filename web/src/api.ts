@@ -228,6 +228,7 @@ export const api = {
     type?: string;
     genre?: string;
     page?: number;
+    pageSize?: number;
   } = {}) {
     return request<TitlePage>(
       `/catalog/titles${queryString({
@@ -237,7 +238,7 @@ export const api = {
         sort: "release_date",
         order: "desc",
         page: filters.page ?? 1,
-        page_size: 24,
+        page_size: filters.pageSize ?? 24,
       })}`,
     );
   },
