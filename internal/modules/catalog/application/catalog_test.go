@@ -120,6 +120,19 @@ func TestListTitlesNormalizesFiltersAndPagination(t *testing.T) {
 	}
 }
 
+func TestListTitlesAcceptsCreatedAtSort(t *testing.T) {
+	repository := &catalogTestRepository{}
+	useCase := NewListTitlesUseCase(repository)
+
+	_, _, err := useCase.Execute(context.Background(), TitleFilter{SortBy: " CREATED_AT ", SortOrder: "ASC"}, PageRequest{})
+	if err != nil {
+		t.Fatalf("ListTitles returned an error: %v", err)
+	}
+	if repository.titleFilter.SortBy != "created_at" || repository.titleFilter.SortOrder != "asc" {
+		t.Fatalf("sort = (%q, %q), want (created_at, asc)", repository.titleFilter.SortBy, repository.titleFilter.SortOrder)
+	}
+}
+
 func TestListTitlesRejectsInvalidFiltersBeforeRepository(t *testing.T) {
 	invalidType := domain.ContentType("film")
 	invalidYear := int32(1800)

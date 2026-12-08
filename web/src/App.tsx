@@ -24,8 +24,13 @@ export default function App() {
   const [genresLoading, setGenresLoading] = useState(true);
   const [genresError, setGenresError] = useState("");
   const [genresReloadKey, setGenresReloadKey] = useState(0);
+  const [recentTitles, setRecentTitles] = useState<Title[]>([]);
+  const [recentLoading, setRecentLoading] = useState(true);
+  const [recentError, setRecentError] = useState("");
+  const [recentReloadKey, setRecentReloadKey] = useState(0);
   const [search, setSearch] = useState("");
   const [genreFilter, setGenreFilter] = useState("");
+  const [titleSort, setTitleSort] = useState<"release_date" | "created_at">("release_date");
   const [activePage, setActivePage] = useState(1);
   const [reloadKey, setReloadKey] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
@@ -104,7 +109,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (page === "favorites" || page === "watchlist" || page === "profile" || page === "admin" || (page === "discover" && !search.trim() && !genreFilter)) {
+    if (page === "favorites" || page === "watchlist" || page === "profile" || page === "admin" || (page === "discover" && !search.trim() && !genreFilter && titleSort === "release_date")) {
       setLoadingTitles(false);
       return;
     }
@@ -117,6 +122,7 @@ export default function App() {
           q: search.trim(),
           type: page === "movies" || page === "series" ? (page === "movies" ? "movie" : "series") : undefined,
           genre: genreFilter,
+          sort: titleSort,
           page: activePage,
         })
         .then((result) => {
@@ -136,7 +142,7 @@ export default function App() {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [activePage, genreFilter, page, reloadKey, search]);
+  }, [activePage, genreFilter, page, reloadKey, search, titleSort]);
 
   useEffect(() => {
     let active = true;
@@ -162,6 +168,18 @@ export default function App() {
       .catch(() => { if (active) setFeaturedTitles([]); });
     return () => { active = false; };
   }, [page]);
+
+  useEffect(() => {
+    if (page !== "discover" || search.trim() || genreFilter) return;
+    let active = true;
+    setRecentLoading(true);
+    setRecentError("");
+    api.listTitles({ sort: "created_at", page: 1, pageSize: 9 })
+      .then((result) => { if (active) setRecentTitles(result.titles); })
+      .catch((error: unknown) => { if (active) setRecentError(errorMessage(error)); })
+      .finally(() => { if (active) setRecentLoading(false); });
+    return () => { active = false; };
+  }, [genreFilter, page, recentReloadKey, search]);
 
   useEffect(() => {
     if (!detail || detail.type !== "series") {
@@ -456,6 +474,7 @@ export default function App() {
 
   function selectPage(nextPage: Page) {
     setDetail(null);
+    setTitleSort("release_date");
     if (nextPage === "admin") {
       if (window.location.pathname !== "/admin") window.history.pushState({}, "", "/admin");
       setPage("admin");
@@ -486,6 +505,7 @@ export default function App() {
   function handleSearch(value: string) {
     setDetail(null);
     setSearch(value);
+    setTitleSort("release_date");
     setActivePage(1);
     setTitles([]);
   }
@@ -494,7 +514,7 @@ export default function App() {
   const selectedGenre = genres.find((genre) => genre.slug === genreFilter);
   const activeTitle = titles[0];
   const featuredSlides = featuredTitles.length > 0 ? featuredTitles : activeTitle ? [activeTitle] : [];
-  const isFiltering = Boolean(search.trim() || genreFilter || page === "movies" || page === "series");
+  const isFiltering = Boolean(search.trim() || genreFilter || page === "movies" || page === "series" || titleSort !== "release_date");
   const isHomeFeed = page === "discover" && !isFiltering;
 
   return (
@@ -578,10 +598,24 @@ export default function App() {
             genresLoading={genresLoading}
             genresError={genresError}
             onRetryGenres={() => setGenresReloadKey((current) => current + 1)}
+            recentTitles={recentTitles}
+            recentLoading={recentLoading}
+            recentError={recentError}
+            onRetryRecent={() => setRecentReloadKey((current) => current + 1)}
+            onShowAllRecent={() => {
+              setDetail(null);
+              setSearch("");
+              setGenreFilter("");
+              setTitleSort("created_at");
+              setActivePage(1);
+              setTitles([]);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
             onShowAll={(genre) => {
               setDetail(null);
               setSearch("");
               setGenreFilter(genre.slug);
+              setTitleSort("release_date");
               setActivePage(1);
               setTitles([]);
               window.scrollTo({ top: 0, behavior: "smooth" });
@@ -597,8 +631,8 @@ export default function App() {
           <div className="section-heading">
             <div>
               <p className="eyebrow">{page === "favorites" || page === "watchlist" ? "YOUR COLLECTION" : isFiltering ? "FIND YOUR NEXT WATCH" : "THE CINAMA COLLECTION"}</p>
-              <h2>{sectionTitle(page, search, selectedGenre?.name)}</h2>
-              <p className="section-subtitle">{sectionDescription(page, visibleTitles.length, user !== null, selectedGenre?.name)}</p>
+              <h2>{sectionTitle(page, search, selectedGenre?.name, titleSort)}</h2>
+              <p className="section-subtitle">{sectionDescription(page, visibleTitles.length, user !== null, selectedGenre?.name, titleSort)}</p>
             </div>
             {page === "favorites" || page === "watchlist" ? (
               <div className="collection-switcher">
@@ -659,19 +693,21 @@ function startTitlePlay(title: Title, beginIntent: (intent: Intent) => Promise<v
   }
 }
 
-function sectionTitle(page: Page, search: string, genreName?: string) {
+function sectionTitle(page: Page, search: string, genreName?: string, titleSort = "release_date") {
   if (page === "favorites") return "Favourites";
   if (page === "watchlist") return "Your watchlist";
   if (search.trim()) return `Results for “${search.trim()}”`;
   if (genreName) return `${genreName} collection`;
+  if (titleSort === "created_at") return "Recently added";
   if (page === "movies") return "Films worth the evening";
   if (page === "series") return "Stories that stay with you";
   return "Find something unforgettable";
 }
 
-function sectionDescription(page: Page, count: number, authenticated: boolean, genreName?: string) {
+function sectionDescription(page: Page, count: number, authenticated: boolean, genreName?: string, titleSort = "release_date") {
   if (page === "favorites" || page === "watchlist") return authenticated ? "Just for your selected profile." : "A space for the stories you want to keep close.";
   if (genreName) return `Browse the full collection of ${genreName.toLowerCase()} movies and series.`;
+  if (titleSort === "created_at") return "The latest titles added to the Cinama catalog.";
   if (page === "movies") return "A hand-picked place to start your next movie night.";
   if (page === "series") return "Settle in with a series you’ll want to keep watching.";
   return count ? "Thoughtful picks for the next time you press play." : "Browse a growing library of films and series.";
@@ -916,6 +952,11 @@ function GenreHomeFeed({
   genresLoading,
   genresError,
   onRetryGenres,
+  recentTitles,
+  recentLoading,
+  recentError,
+  onRetryRecent,
+  onShowAllRecent,
   onShowAll,
   onOpenTitle,
   onPlay,
@@ -927,6 +968,11 @@ function GenreHomeFeed({
   genresLoading: boolean;
   genresError: string;
   onRetryGenres: () => void;
+  recentTitles: Title[];
+  recentLoading: boolean;
+  recentError: string;
+  onRetryRecent: () => void;
+  onShowAllRecent: () => void;
   onShowAll: (genre: Genre) => void;
   onOpenTitle: (title: Title) => void;
   onPlay: (title: Title) => void;
@@ -940,6 +986,18 @@ function GenreHomeFeed({
       <h2>Find your next favorite</h2>
       <p>Pick a mood and browse stories from across the Cinama collection.</p>
     </div>
+    <RecentTitlesShelf
+      titles={recentTitles}
+      loading={recentLoading}
+      error={recentError}
+      onRetry={onRetryRecent}
+      onShowAll={onShowAllRecent}
+      onOpenTitle={onOpenTitle}
+      onPlay={onPlay}
+      onSave={onSave}
+      favorites={favorites}
+      watchlist={watchlist}
+    />
     {!genresLoading && !genresError && genres.length > 0 && <div className="genre-row home-genre-row" aria-label="Jump to a genre">
       {genres.map((genre) => <button key={genre.id} className="genre-chip" onClick={() => document.getElementById(`genre-shelf-${genre.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" })}>{genre.name}</button>)}
     </div>}
@@ -963,6 +1021,31 @@ function GenreHomeFeed({
         />)}
       </div>
     )}
+  </section>;
+}
+
+function RecentTitlesShelf({ titles, loading, error, onRetry, onShowAll, onOpenTitle, onPlay, onSave, favorites, watchlist }: {
+  titles: Title[];
+  loading: boolean;
+  error: string;
+  onRetry: () => void;
+  onShowAll: () => void;
+  onOpenTitle: (title: Title) => void;
+  onPlay: (title: Title) => void;
+  onSave: (id: string, collection: Collection) => void;
+  favorites: SavedTitle[];
+  watchlist: SavedTitle[];
+}) {
+  if (!loading && !error && titles.length === 0) return null;
+
+  return <section className="genre-shelf recent-shelf" aria-labelledby="recently-added-heading">
+    <div className="genre-shelf-heading">
+      <div><p className="eyebrow">FRESH IN THE CATALOG</p><h3 id="recently-added-heading">Recently added</h3></div>
+      {!loading && !error && titles.length > 0 && <button className="genre-shelf-link" onClick={onShowAll}>See all recent titles <Icon name="arrow" size={16} /></button>}
+    </div>
+    {loading && <div className="title-grid title-grid-row shelf-skeletons">{Array.from({ length: 5 }, (_, index) => <div className="skeleton-card" key={index}><div className="skeleton-poster" /><div className="skeleton-line" /><div className="skeleton-line short" /></div>)}</div>}
+    {!loading && error && <div className="genre-shelf-message"><p>{error}</p><button className="button button-outline" onClick={onRetry}>Retry</button></div>}
+    {!loading && !error && <TitleGrid layout="row" titles={titles} onOpen={onOpenTitle} onPlay={onPlay} onSave={onSave} favorites={favorites} watchlist={watchlist} />}
   </section>;
 }
 
@@ -1477,18 +1560,44 @@ function ProfileDialog({ profiles, busy, onClose, onSelect, onCreate }: { profil
 
 function PlayerDialog({ session, title, onClose }: { session: PlaybackSession; title: string; onClose: () => void }) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [buffering, setBuffering] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
   useEffect(() => {
     let active = true;
     let destroyPlayer: (() => void) | undefined;
     const video = videoRef.current;
     if (!video) return;
+    setError("");
+    setLoading(true);
+    setBuffering(false);
+
+    const handleLoadStart = () => { setLoading(true); setBuffering(false); };
+    const handleWaiting = () => { setLoading(false); setBuffering(true); };
+    const handlePlaying = () => { setLoading(false); setBuffering(false); setError(""); };
+    const handleCanPlay = () => { setLoading(false); setBuffering(false); };
+    const handleMediaError = () => {
+      setLoading(false);
+      setBuffering(false);
+      setError("This sample stream could not be loaded. The source may be unavailable or block browser playback.");
+    };
+    video.addEventListener("loadstart", handleLoadStart);
+    video.addEventListener("waiting", handleWaiting);
+    video.addEventListener("playing", handlePlaying);
+    video.addEventListener("canplay", handleCanPlay);
+    video.addEventListener("error", handleMediaError);
+
     if (video.canPlayType("application/vnd.apple.mpegurl")) {
       video.src = session.stream_url;
     } else {
       void import("hls.js").then(({ default: Hls }) => {
         if (!active) return;
         if (!Hls.isSupported()) {
+          setLoading(false);
           setError("This browser cannot play HLS streams. Try the latest Chrome, Safari, or Firefox.");
           return;
         }
@@ -1496,25 +1605,69 @@ function PlayerDialog({ session, title, onClose }: { session: PlaybackSession; t
         destroyPlayer = () => hls.destroy();
         hls.loadSource(session.stream_url);
         hls.attachMedia(video);
+        hls.on(Hls.Events.MANIFEST_PARSED, () => { if (active) setLoading(false); });
         hls.on(Hls.Events.ERROR, (_event, data) => {
-          if (data.fatal) setError("This sample stream could not be loaded. The source may be unavailable or block browser playback.");
+          if (data.fatal && active) {
+            setLoading(false);
+            setBuffering(false);
+            setError("This sample stream could not be loaded. The source may be unavailable or block browser playback.");
+          }
         });
       }).catch(() => {
-        if (active) setError("The HLS player could not be loaded. Check your internet connection and try again.");
+        if (active) {
+          setLoading(false);
+          setError("The HLS player could not be loaded. Check your internet connection and try again.");
+        }
       });
     }
     return () => {
       active = false;
+      video.removeEventListener("loadstart", handleLoadStart);
+      video.removeEventListener("waiting", handleWaiting);
+      video.removeEventListener("playing", handlePlaying);
+      video.removeEventListener("canplay", handleCanPlay);
+      video.removeEventListener("error", handleMediaError);
       destroyPlayer?.();
       video.removeAttribute("src");
       video.load();
     };
-  }, [session.stream_url]);
+  }, [retryCount, session.stream_url]);
+
+  useEffect(() => {
+    const updateFullscreen = () => setIsFullscreen(document.fullscreenElement === stageRef.current);
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !document.fullscreenElement) onClose();
+    };
+    document.addEventListener("fullscreenchange", updateFullscreen);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("fullscreenchange", updateFullscreen);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [onClose]);
+
+  async function toggleFullscreen() {
+    const stage = stageRef.current;
+    if (!stage) return;
+    try {
+      if (document.fullscreenElement === stage) await document.exitFullscreen();
+      else if (stage.requestFullscreen) await stage.requestFullscreen();
+      else setError("Full-screen mode is not available in this browser.");
+    } catch {
+      setError("Full-screen mode could not be started. Check your browser permissions and try again.");
+    }
+  }
 
   return <div className="overlay player-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <section className="player-dialog" role="dialog" aria-modal="true" aria-label={`Playing ${title}`}>
       <div className="player-topline"><div><p className="eyebrow">NOW PLAYING</p><h2>{title}</h2></div><button className="dialog-close player-close" onClick={onClose} aria-label="Stop playback"><Icon name="close" size={20} /></button></div>
-      <div className="video-stage"><video ref={videoRef} controls autoPlay playsInline /><div className="video-brand">CINAMA<span>.</span></div>{error && <div className="video-error"><Icon name="signal" size={24} /><p>{error}</p><button className="button button-outline" onClick={onClose}>Close player</button></div>}</div>
+      <div className="video-stage" ref={stageRef}>
+        <video ref={videoRef} controls autoPlay playsInline aria-label={`${title} video`} />
+        <div className="video-brand">CINAMA<span>.</span></div>
+        {(loading || buffering) && !error && <div className="video-loading" role="status"><span className="spinner" /><span>{buffering ? "Reconnecting to the stream…" : "Loading stream…"}</span></div>}
+        {error && <div className="video-error" role="alert"><Icon name="signal" size={24} /><p>{error}</p><div className="video-error-actions"><button className="button button-primary" onClick={() => setRetryCount((current) => current + 1)}>Retry stream</button><button className="button button-outline" onClick={onClose}>Stop playback</button></div></div>}
+        <button className="button button-glass player-fullscreen" onClick={() => void toggleFullscreen()} aria-label={isFullscreen ? "Exit full screen" : "Enter full screen"}>{isFullscreen ? "Exit full screen" : "Full screen"}</button>
+      </div>
       <div className="player-caption"><span><span className="live-dot" /> Demo stream</span><span>Open HLS sample · Playback session protected by your account</span></div>
     </section>
   </div>;

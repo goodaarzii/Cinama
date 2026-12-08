@@ -171,7 +171,7 @@ The titles endpoint accepts these optional query parameters:
 | `type` | `movie` or `series` |
 | `genre` | Genre slug, for example `science-fiction` |
 | `year` | Release year from 1888 through 2200 |
-| `sort` | `title` or `release_date`; defaults to `release_date` |
+| `sort` | `title`, `release_date`, or `created_at`; defaults to `release_date` |
 | `order` | `asc` or `desc`; defaults to `desc` |
 | `page` | One-based page number; defaults to `1` |
 | `page_size` | 1–100 results; defaults to `20` |

@@ -229,13 +229,14 @@ export const api = {
     genre?: string;
     page?: number;
     pageSize?: number;
+    sort?: "title" | "release_date" | "created_at";
   } = {}) {
     return request<TitlePage>(
       `/catalog/titles${queryString({
         q: filters.q,
         type: filters.type,
         genre: filters.genre,
-        sort: "release_date",
+        sort: filters.sort ?? "release_date",
         order: "desc",
         page: filters.page ?? 1,
         page_size: filters.pageSize ?? 24,

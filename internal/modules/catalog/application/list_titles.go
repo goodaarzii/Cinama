@@ -78,7 +78,7 @@ func normalizeTitleFilter(filter TitleFilter) (TitleFilter, error) {
 	if filter.SortBy == "" {
 		filter.SortBy = "release_date"
 	}
-	if filter.SortBy != "title" && filter.SortBy != "release_date" {
+	if filter.SortBy != "title" && filter.SortBy != "release_date" && filter.SortBy != "created_at" {
 		return TitleFilter{}, domain.ErrInvalidFilter
 	}
 

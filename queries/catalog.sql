@@ -34,6 +34,8 @@ ORDER BY
     CASE WHEN sqlc.arg(sort_by)::text = 'title' AND sqlc.arg(sort_order)::text = 'desc' THEN LOWER(t.title) END DESC,
     CASE WHEN sqlc.arg(sort_by)::text = 'release_date' AND sqlc.arg(sort_order)::text = 'asc' THEN t.release_date END ASC,
     CASE WHEN sqlc.arg(sort_by)::text = 'release_date' AND sqlc.arg(sort_order)::text = 'desc' THEN t.release_date END DESC,
+    CASE WHEN sqlc.arg(sort_by)::text = 'created_at' AND sqlc.arg(sort_order)::text = 'asc' THEN t.created_at END ASC,
+    CASE WHEN sqlc.arg(sort_by)::text = 'created_at' AND sqlc.arg(sort_order)::text = 'desc' THEN t.created_at END DESC,
     t.id ASC
 LIMIT sqlc.arg(page_size)::integer
 OFFSET sqlc.arg(page_offset)::bigint;

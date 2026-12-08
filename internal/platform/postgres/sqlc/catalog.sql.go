@@ -1277,6 +1277,8 @@ ORDER BY
     CASE WHEN $5::text = 'title' AND $6::text = 'desc' THEN LOWER(t.title) END DESC,
     CASE WHEN $5::text = 'release_date' AND $6::text = 'asc' THEN t.release_date END ASC,
     CASE WHEN $5::text = 'release_date' AND $6::text = 'desc' THEN t.release_date END DESC,
+    CASE WHEN $5::text = 'created_at' AND $6::text = 'asc' THEN t.created_at END ASC,
+    CASE WHEN $5::text = 'created_at' AND $6::text = 'desc' THEN t.created_at END DESC,
     t.id ASC
 LIMIT $8::integer
 OFFSET $7::bigint
