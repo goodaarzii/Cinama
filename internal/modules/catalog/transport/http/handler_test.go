@@ -77,6 +77,14 @@ func (getPersonStub) Execute(context.Context, string) (domain.Person, error) {
 	return domain.Person{}, nil
 }
 
+type personDetailStub struct {
+	person domain.Person
+}
+
+func (s personDetailStub) Execute(context.Context, string) (domain.Person, error) {
+	return s.person, nil
+}
+
 type listSeasonsStub struct{}
 
 func (listSeasonsStub) Execute(context.Context, string) ([]domain.Season, error) {
@@ -277,6 +285,36 @@ func TestGetTitleReturnsCanonicalPrimaryImageURLs(t *testing.T) {
 	}
 	if result.PosterURL == nil || *result.PosterURL != posterURL || result.BackdropURL == nil || *result.BackdropURL != backdropURL {
 		t.Fatalf("primary image URL response = %+v", result)
+	}
+}
+
+func TestGetPersonReturnsImageAndCatalogCredits(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	portraitURL := "https://images.example/person.jpg"
+	person := domain.Person{
+		ID:              "person-1",
+		Name:            "Tom Cruise",
+		ProfileImageURL: &portraitURL,
+		Credits: []domain.PersonCredit{
+			{Title: domain.Title{ID: "movie-1", Type: domain.ContentTypeMovie, Title: "Movie"}, Role: "actor"},
+			{Title: domain.Title{ID: "series-1", Type: domain.ContentTypeSeries, Title: "Series"}, Role: "producer"},
+		},
+	}
+	handler := NewHandler(&listTitlesStub{}, getTitleStub{}, listGenresStub{}, listPeopleStub{}, personDetailStub{person: person}, listSeasonsStub{}, listEpisodesStub{}, &listFeaturedTitlesStub{})
+	router := gin.New()
+	RegisterRoutes(router.Group("/catalog"), handler)
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/people/person-1", nil))
+
+	var result PersonResponse
+	if response.Code != http.StatusOK || json.Unmarshal(response.Body.Bytes(), &result) != nil {
+		t.Fatalf("status = %d, body = %s", response.Code, response.Body.String())
+	}
+	if result.ProfileImageURL == nil || *result.ProfileImageURL != portraitURL || len(result.Credits) != 2 {
+		t.Fatalf("person response = %+v, want portrait and two credits", result)
+	}
+	if result.Credits[0].Title.Type != "movie" || result.Credits[1].Title.Type != "series" {
+		t.Fatalf("person credit content types = (%q, %q), want movie and series", result.Credits[0].Title.Type, result.Credits[1].Title.Type)
 	}
 }
 

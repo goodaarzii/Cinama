@@ -14,6 +14,7 @@ type CatalogRepository interface {
 	ListCastByTitleID(ctx context.Context, titleID string) ([]domain.CastMember, error)
 	ListPeople(ctx context.Context, search *string, page PageRequest) ([]domain.Person, int64, error)
 	GetPersonByID(ctx context.Context, personID string) (domain.Person, error)
+	ListPersonCredits(ctx context.Context, personID string) ([]domain.PersonCredit, error)
 	ListSeasonsByTitleID(ctx context.Context, titleID string) ([]domain.Season, error)
 	GetSeasonByID(ctx context.Context, seasonID string) (domain.Season, error)
 	ListEpisodesBySeasonID(ctx context.Context, seasonID string) ([]domain.Episode, error)

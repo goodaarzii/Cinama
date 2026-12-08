@@ -18,6 +18,7 @@ tags:
   - name: Catalog administration
   - name: Favorites and Watchlist
   - name: Subscriptions
+  - name: Subscription administration
   - name: Playback
 paths:
   /health/live:
@@ -491,14 +492,35 @@ paths:
       - $ref: '#/components/parameters/PersonId'
     get:
       tags: [Catalog]
-      summary: Get person details
+      summary: Get a cast or crew member and filmography
       responses:
         '200':
-          description: Person details.
+          description: Person biography, primary portrait, and credits on active movies and series.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Person' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/admin/subscriptions/plans:
+    post:
+      tags: [Subscription administration]
+      summary: Create an active free subscription plan
+      description: Creates a free plan for demo use; this endpoint does not support paid billing.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateSubscriptionPlanRequest' }
+      responses:
+        '201':
+          description: Free plan created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlanEnvelope' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /api/v1/catalog/{ownerType}/{ownerId}/images:
     parameters:
       - name: ownerType
@@ -1409,6 +1431,14 @@ components:
         name: { type: string }
         biography: { type: string }
         profile_image_url: { type: string, format: uri }
+        credits: { type: array, items: { $ref: '#/components/schemas/PersonCredit' }, description: Included in person details; omitted from paginated people results. }
+    PersonCredit:
+      type: object
+      required: [title, role]
+      properties:
+        title: { $ref: '#/components/schemas/Title' }
+        role: { type: string }
+        character_name: { type: string }
     Title:
       type: object
       required: [id, type, title, description, release_date, is_featured, created_at, updated_at, archived]
@@ -1577,6 +1607,20 @@ components:
         can_play: { type: boolean }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+    PlanEnvelope:
+      type: object
+      required: [plan]
+      properties:
+        plan: { $ref: '#/components/schemas/Plan' }
+    CreateSubscriptionPlanRequest:
+      type: object
+      required: [code, name, duration_days]
+      properties:
+        code: { type: string, maxLength: 50, pattern: '^[a-z0-9]+(-[a-z0-9]+)*$', example: free }
+        name: { type: string, minLength: 1, maxLength: 100 }
+        description: { type: string, maxLength: 2000 }
+        duration_days: { type: integer, minimum: 1, maximum: 3650, example: 30 }
+        can_play: { type: boolean, default: true }
     Subscription:
       type: object
       required: [id, plan, status, starts_at, ends_at, created_at, updated_at]

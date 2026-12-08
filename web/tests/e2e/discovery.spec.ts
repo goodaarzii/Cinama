@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 
 const movieID = "11111111-1111-4111-8111-111111111111";
+const personID = "99999999-9999-4999-8999-999999999999";
 const profileID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const sessionID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const createdAt = "2026-10-12T10:00:00Z";
@@ -18,7 +19,27 @@ const movie = {
   backdrop_url: "",
   is_featured: true,
   genres: [genre],
-  cast: [],
+  cast: [{ person_id: personID, name: "Tom Cruise", role: "actor", character_name: "Maverick", billing_order: 1 }],
+};
+
+const seriesCredit = {
+  id: "22222222-2222-4222-8222-222222222222",
+  type: "series",
+  title: "The Example Series",
+  description: "A sample series credit.",
+  release_date: "2020-01-01",
+  poster_url: "",
+};
+
+const person = {
+  id: personID,
+  name: "Tom Cruise",
+  biography: "An actor and producer.",
+  profile_image_url: "",
+  credits: [
+    { title: { ...movie, cast: [] }, role: "actor", character_name: "Maverick" },
+    { title: seriesCredit, role: "producer" },
+  ],
 };
 
 const profile = {
@@ -57,6 +78,7 @@ async function mockAPI(page: Page) {
       return json({ titles: [movie], pagination: { page: 1, page_size: 9, total_count: 1, total_pages: 1 } });
     }
     if (path === `/catalog/titles/${movieID}` && method === "GET") return json(movie);
+    if (path === `/catalog/people/${personID}` && method === "GET") return json(person);
     if (path === `/catalog/titles/${movieID}/reviews` && method === "GET") {
       return json({ average_rating: 0, review_count: 0, reviews: [], pagination: { page: 1, page_size: 10, total_count: 0, total_pages: 1 } });
     }
@@ -137,4 +159,18 @@ test("guest can browse, then sign in and start a profile-authorized demo stream"
   await page.getByRole("button", { name: "Stop playback" }).first().click();
   await expect(page.getByRole("dialog", { name: "Playing Arrival" })).toHaveCount(0);
   expect(stoppedSessions).toEqual([sessionID]);
+});
+
+test("cast names open a person page with movie and series credits", async ({ page }) => {
+  await mockAPI(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "More details" }).click();
+  await page.getByRole("button", { name: "View Tom Cruise profile" }).click();
+
+  await expect(page.getByRole("heading", { name: "Tom Cruise", level: 1 })).toBeVisible();
+  await expect(page.getByRole("article", { name: "Tom Cruise filmography" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Arrival.*Movie.*actor/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /The Example Series.*Series.*producer/ })).toBeVisible();
+  await page.getByRole("button", { name: "Back to title" }).click();
+  await expect(page.getByRole("heading", { name: "Arrival", level: 1 })).toBeVisible();
 });

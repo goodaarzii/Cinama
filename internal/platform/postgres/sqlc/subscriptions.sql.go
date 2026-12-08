@@ -89,6 +89,80 @@ func (q *Queries) CancelLatestUserSubscription(ctx context.Context, userID pgtyp
 	return i, err
 }
 
+const createSubscriptionPlan = `-- name: CreateSubscriptionPlan :one
+INSERT INTO subscription_plans (
+    code,
+    name,
+    description,
+    duration_days,
+    is_free,
+    can_play,
+    is_active
+)
+VALUES (
+    $1,
+    $2,
+    $3,
+    $4,
+    TRUE,
+    $5,
+    TRUE
+)
+RETURNING
+    id::text AS id,
+    code,
+    name,
+    description,
+    duration_days,
+    is_free,
+    can_play,
+    created_at,
+    updated_at
+`
+
+type CreateSubscriptionPlanParams struct {
+	Code         string `json:"code"`
+	Name         string `json:"name"`
+	Description  string `json:"description"`
+	DurationDays int32  `json:"duration_days"`
+	CanPlay      bool   `json:"can_play"`
+}
+
+type CreateSubscriptionPlanRow struct {
+	ID           string             `json:"id"`
+	Code         string             `json:"code"`
+	Name         string             `json:"name"`
+	Description  string             `json:"description"`
+	DurationDays int32              `json:"duration_days"`
+	IsFree       bool               `json:"is_free"`
+	CanPlay      bool               `json:"can_play"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+}
+
+func (q *Queries) CreateSubscriptionPlan(ctx context.Context, arg CreateSubscriptionPlanParams) (CreateSubscriptionPlanRow, error) {
+	row := q.db.QueryRow(ctx, createSubscriptionPlan,
+		arg.Code,
+		arg.Name,
+		arg.Description,
+		arg.DurationDays,
+		arg.CanPlay,
+	)
+	var i CreateSubscriptionPlanRow
+	err := row.Scan(
+		&i.ID,
+		&i.Code,
+		&i.Name,
+		&i.Description,
+		&i.DurationDays,
+		&i.IsFree,
+		&i.CanPlay,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const createUserSubscription = `-- name: CreateUserSubscription :one
 WITH selected_plan AS (
     SELECT id, code, name, description, duration_days, is_free, can_play

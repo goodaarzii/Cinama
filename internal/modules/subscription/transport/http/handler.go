@@ -187,6 +187,8 @@ func writeError(c *gin.Context, err error) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid subscription input"})
 	case errors.Is(err, domain.ErrPlanNotFound):
 		c.JSON(http.StatusNotFound, gin.H{"error": "subscription plan not found"})
+	case errors.Is(err, domain.ErrPlanAlreadyExists):
+		c.JSON(http.StatusConflict, gin.H{"error": "subscription plan code already exists"})
 	case errors.Is(err, domain.ErrSubscriptionNotFound):
 		c.JSON(http.StatusNotFound, gin.H{"error": "active subscription not found"})
 	case errors.Is(err, domain.ErrSubscriptionAlreadyActive):

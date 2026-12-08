@@ -47,6 +47,19 @@ func (cancelStub) Execute(context.Context, string) (domain.Subscription, error) 
 	return domain.Subscription{}, nil
 }
 
+type createPlanStub struct {
+	input application.CreatePlanInput
+	err   error
+}
+
+func (s *createPlanStub) Execute(_ context.Context, input application.CreatePlanInput) (domain.Plan, error) {
+	s.input = input
+	if s.err != nil {
+		return domain.Plan{}, s.err
+	}
+	return domain.Plan{ID: "plan-id", Code: input.Code, Name: input.Name, DurationDays: input.DurationDays, IsFree: true, CanPlay: input.CanPlay}, nil
+}
+
 func TestSubscribeUsesAuthenticatedUserIDAndReturnsCreated(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	subscribe := &subscribeStub{}
@@ -109,6 +122,56 @@ func TestListPlansReturnsPublicPlanList(t *testing.T) {
 
 	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"code":"free"`) {
 		t.Fatalf("response = %d %s, want plan list with free plan", response.Code, response.Body.String())
+	}
+}
+
+func TestAdminCreatePlanReturnsCreatedFreePlan(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	createPlan := &createPlanStub{}
+	handler := NewAdminHandler(createPlan)
+	response := httptest.NewRecorder()
+	context, _ := gin.CreateTestContext(response)
+	context.Request = httptest.NewRequest(http.MethodPost, "/admin/subscriptions/plans", strings.NewReader(`{"code":"free","name":"Free Demo","description":"Demo access","duration_days":30,"can_play":true}`))
+	context.Request.Header.Set("Content-Type", "application/json")
+
+	handler.CreatePlan(context)
+
+	if response.Code != http.StatusCreated || !strings.Contains(response.Body.String(), `"is_free":true`) {
+		t.Fatalf("response = %d %s, want created free plan", response.Code, response.Body.String())
+	}
+	if createPlan.input.Code != "free" || createPlan.input.DurationDays != 30 || !createPlan.input.CanPlay {
+		t.Fatalf("create plan input = %+v", createPlan.input)
+	}
+}
+
+func TestAdminCreatePlanDefaultsPlaybackAccessToEnabled(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	createPlan := &createPlanStub{}
+	handler := NewAdminHandler(createPlan)
+	response := httptest.NewRecorder()
+	context, _ := gin.CreateTestContext(response)
+	context.Request = httptest.NewRequest(http.MethodPost, "/admin/subscriptions/plans", strings.NewReader(`{"code":"free","name":"Free Demo","duration_days":30}`))
+	context.Request.Header.Set("Content-Type", "application/json")
+
+	handler.CreatePlan(context)
+
+	if response.Code != http.StatusCreated || !createPlan.input.CanPlay {
+		t.Fatalf("response = %d %s, can play = %v; want playback enabled by default", response.Code, response.Body.String(), createPlan.input.CanPlay)
+	}
+}
+
+func TestAdminCreatePlanMapsDuplicateCodeToConflict(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	handler := NewAdminHandler(&createPlanStub{err: domain.ErrPlanAlreadyExists})
+	response := httptest.NewRecorder()
+	context, _ := gin.CreateTestContext(response)
+	context.Request = httptest.NewRequest(http.MethodPost, "/admin/subscriptions/plans", strings.NewReader(`{"code":"free","name":"Free Demo","duration_days":30}`))
+	context.Request.Header.Set("Content-Type", "application/json")
+
+	handler.CreatePlan(context)
+
+	if response.Code != http.StatusConflict {
+		t.Fatalf("status = %d, want %d; body: %s", response.Code, http.StatusConflict, response.Body.String())
 	}
 }
 

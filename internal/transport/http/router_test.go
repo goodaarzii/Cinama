@@ -32,7 +32,7 @@ func (routerTestRoleReader) GetRoleByID(_ context.Context, userID string) (domai
 
 func TestAPIDocumentationEndpoints(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	router := NewRouter(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, routerTestTokenVerifier{}, routerTestRoleReader{})
+	router := NewRouter(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, routerTestTokenVerifier{}, routerTestRoleReader{})
 
 	docsResponse := httptest.NewRecorder()
 	router.ServeHTTP(docsResponse, httptest.NewRequest(http.MethodGet, "/docs", nil))
@@ -57,7 +57,7 @@ func TestAPIDocumentationEndpoints(t *testing.T) {
 
 func TestAdminCatalogWritesRequireAdminAuthentication(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	router := NewRouter(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, routerTestTokenVerifier{}, routerTestRoleReader{})
+	router := NewRouter(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, routerTestTokenVerifier{}, routerTestRoleReader{})
 
 	tests := []struct {
 		name          string
@@ -79,6 +79,8 @@ func TestAdminCatalogWritesRequireAdminAuthentication(t *testing.T) {
 		{name: "delete as regular user", method: http.MethodDelete, path: "/api/v1/admin/catalog/genres/genre-id", authorization: "Bearer regular-user-token", status: http.StatusForbidden},
 		{name: "create image without token", method: http.MethodPost, path: "/api/v1/admin/catalog/titles/title-id/images", status: http.StatusUnauthorized},
 		{name: "create image as regular user", method: http.MethodPost, path: "/api/v1/admin/catalog/titles/title-id/images", authorization: "Bearer regular-user-token", status: http.StatusForbidden},
+		{name: "create subscription plan without token", method: http.MethodPost, path: "/api/v1/admin/subscriptions/plans", status: http.StatusUnauthorized},
+		{name: "create subscription plan as regular user", method: http.MethodPost, path: "/api/v1/admin/subscriptions/plans", authorization: "Bearer regular-user-token", status: http.StatusForbidden},
 		{name: "delete image without token", method: http.MethodDelete, path: "/api/v1/admin/catalog/images/image-id", status: http.StatusUnauthorized},
 		{name: "delete image as regular user", method: http.MethodDelete, path: "/api/v1/admin/catalog/images/image-id", authorization: "Bearer regular-user-token", status: http.StatusForbidden},
 		{name: "get subscription without token", method: http.MethodGet, path: "/api/v1/subscriptions/me", status: http.StatusUnauthorized},

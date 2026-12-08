@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { api, type AdminCastInput, type AdminTitle, type CatalogImage, type Episode, type Genre, type Person, type Season } from "./api";
+import { api, type AdminCastInput, type AdminTitle, type CatalogImage, type Episode, type Genre, type Person, type Season, type SubscriptionPlan } from "./api";
 
 type Props = {
   token: string;
@@ -7,7 +7,7 @@ type Props = {
   onSignOut: () => void;
   onNotify: (message: string) => void;
 };
-type AdminTab = "titles" | "genres" | "people";
+type AdminTab = "titles" | "genres" | "people" | "subscriptions";
 type CastDraft = AdminCastInput & { name: string };
 type TitleDraft = {
   type: "movie" | "series";
@@ -89,6 +89,14 @@ export default function AdminPanel({ token, onBack, onSignOut, onNotify }: Props
   const [personImageURL, setPersonImageURL] = useState("");
   const [personImageRecords, setPersonImageRecords] = useState<CatalogImage[]>([]);
   const [personImagesLoaded, setPersonImagesLoaded] = useState(true);
+  const [subscriptionPlans, setSubscriptionPlans] = useState<SubscriptionPlan[]>([]);
+  const [loadingPlans, setLoadingPlans] = useState(false);
+  const [savingPlan, setSavingPlan] = useState(false);
+  const [planCode, setPlanCode] = useState("free");
+  const [planName, setPlanName] = useState("Free Demo");
+  const [planDescription, setPlanDescription] = useState("Free access for the Cinama demo.");
+  const [planDuration, setPlanDuration] = useState("30");
+  const [planCanPlay, setPlanCanPlay] = useState(true);
   const titleRequestID = useRef(0);
   const personImageRequestID = useRef(0);
 
@@ -121,6 +129,17 @@ export default function AdminPanel({ token, onBack, onSignOut, onNotify }: Props
     }, 180);
     return () => { active = false; window.clearTimeout(timer); };
   }, [personSearch, onNotify]);
+
+  useEffect(() => {
+    if (tab !== "subscriptions") return;
+    let active = true;
+    setLoadingPlans(true);
+    api.listSubscriptionPlans()
+      .then((result) => { if (active) setSubscriptionPlans(result.plans); })
+      .catch((error) => { if (active) onNotify(messageOf(error)); })
+      .finally(() => { if (active) setLoadingPlans(false); });
+    return () => { active = false; };
+  }, [tab, onNotify]);
 
   useEffect(() => {
     if (!selectedTitle || selectedTitle.type !== "series") {
@@ -418,6 +437,28 @@ export default function AdminPanel({ token, onBack, onSignOut, onNotify }: Props
     } catch (error) { onNotify(messageOf(error)); }
   }
 
+  async function submitPlan(event: FormEvent) {
+    event.preventDefault();
+    setSavingPlan(true);
+    try {
+      const { plan } = await api.createAdminSubscriptionPlan(token, {
+        code: planCode.trim(),
+        name: planName.trim(),
+        description: planDescription.trim(),
+        duration_days: Number(planDuration),
+        can_play: planCanPlay,
+      });
+      setSubscriptionPlans((current) => [...current, plan].sort((left, right) => left.duration_days - right.duration_days || left.name.localeCompare(right.name)));
+      setPlanCode("");
+      setPlanName("");
+      setPlanDescription("");
+      setPlanDuration("30");
+      setPlanCanPlay(true);
+      onNotify("Free plan created.");
+    } catch (error) { onNotify(messageOf(error)); }
+    finally { setSavingPlan(false); }
+  }
+
   async function deleteGenre(genre: Genre) {
     if (!window.confirm(`Permanently delete genre “${genre.name}”? It cannot be deleted while titles use it.`)) return;
     try {
@@ -510,8 +551,8 @@ export default function AdminPanel({ token, onBack, onSignOut, onNotify }: Props
       </div>
     </header>
 
-    <nav className="admin-tabs" aria-label="Catalog management">
-      {(["titles", "genres", "people"] as const).map((item) => <button key={item} className={tab === item ? "admin-tab active" : "admin-tab"} onClick={() => setTab(item)}>{item}</button>)}
+    <nav className="admin-tabs" aria-label="Admin management">
+      {(["titles", "genres", "people", "subscriptions"] as const).map((item) => <button key={item} className={tab === item ? "admin-tab active" : "admin-tab"} onClick={() => setTab(item)}>{item}</button>)}
     </nav>
 
     {tab === "titles" ? <div className="admin-layout">
@@ -573,6 +614,9 @@ export default function AdminPanel({ token, onBack, onSignOut, onNotify }: Props
     </div> : tab === "genres" ? <div className="admin-manager-grid">
       <form className="admin-manager-form" onSubmit={(event) => void submitGenre(event)}><p className="eyebrow">{editingGenreID ? "EDIT GENRE" : "NEW GENRE"}</p><h2>{editingGenreID ? "Update genre" : "Create genre"}</h2><AdminField label="Name"><input className="admin-control" required value={genreName} onChange={(event) => setGenreName(event.target.value)} placeholder="Science Fiction" /></AdminField><AdminField label="Slug"><input className="admin-control" required value={genreSlug} onChange={(event) => setGenreSlug(event.target.value)} placeholder="science-fiction" /></AdminField><div className="admin-form-footer"><button className="button button-primary" type="submit">{editingGenreID ? "Save genre" : "Create genre"}</button>{editingGenreID && <button className="button button-outline" type="button" onClick={() => { setEditingGenreID(""); setGenreName(""); setGenreSlug(""); }}>Cancel</button>}</div></form>
       <div className="admin-manager-list"><div className="admin-subsection-heading"><div><p className="eyebrow">TAXONOMY</p><h2>Genres <small>{genres.length}</small></h2></div></div>{genres.map((genre) => <div className="admin-manager-row" key={genre.id}><div><strong>{genre.name}</strong><small>/{genre.slug}</small></div><div><button className="admin-small-action" onClick={() => { setEditingGenreID(genre.id); setGenreName(genre.name); setGenreSlug(genre.slug); }}>Edit</button><button className="admin-small-action danger" onClick={() => void deleteGenre(genre)}>Delete</button></div></div>)}</div>
+    </div> : tab === "subscriptions" ? <div className="admin-manager-grid">
+      <form className="admin-manager-form" onSubmit={(event) => void submitPlan(event)}><p className="eyebrow">FREE DEMO ACCESS</p><h2>Create a free plan</h2><p className="admin-inline-note">Payment and paid plans are not part of this demo. The plan code “free” is used by the viewer’s Activate Free Pass button.</p><AdminField label="Plan code"><input className="admin-control" required maxLength={50} pattern="[a-z0-9]+(-[a-z0-9]+)*" value={planCode} onChange={(event) => setPlanCode(event.target.value)} placeholder="free" /></AdminField><AdminField label="Plan name"><input className="admin-control" required maxLength={100} value={planName} onChange={(event) => setPlanName(event.target.value)} placeholder="Free Demo" /></AdminField><AdminField label="Description"><textarea className="admin-control admin-textarea" rows={3} maxLength={2000} value={planDescription} onChange={(event) => setPlanDescription(event.target.value)} /></AdminField><AdminField label="Duration (days)"><input className="admin-control" type="number" min="1" max="3650" required value={planDuration} onChange={(event) => setPlanDuration(event.target.value)} /></AdminField><label className="admin-check"><input type="checkbox" checked={planCanPlay} onChange={(event) => setPlanCanPlay(event.target.checked)} /><span>Grants playback access</span></label><div className="admin-form-footer"><button className="button button-primary" type="submit" disabled={savingPlan}>{savingPlan ? "Creating…" : "Create free plan"}</button></div></form>
+      <div className="admin-manager-list"><div className="admin-subsection-heading"><div><p className="eyebrow">AVAILABLE PLANS</p><h2>Subscription plans <small>{subscriptionPlans.length}</small></h2></div></div>{loadingPlans ? <p className="admin-muted">Loading plans…</p> : subscriptionPlans.length ? subscriptionPlans.map((plan) => <div className="admin-manager-row" key={plan.id}><div><strong>{plan.name} · {plan.duration_days} days</strong><small>{plan.code} · {plan.can_play ? "Playback enabled" : "No playback access"}</small></div><span className="admin-featured-badge">Free</span></div>) : <div className="admin-empty">No plans exist. Create the “free” plan to enable subscriptions.</div>}</div>
     </div> : <div className="admin-manager-grid">
       <form className="admin-manager-form" onSubmit={(event) => void submitPerson(event)}><p className="eyebrow">{editingPersonID ? "EDIT PERSON" : "NEW PERSON"}</p><h2>{editingPersonID ? "Update person" : "Create person"}</h2><AdminField label="Name"><input className="admin-control" required value={personName} onChange={(event) => setPersonName(event.target.value)} placeholder="Performer or creator name" /></AdminField><AdminField label="Biography"><textarea className="admin-control admin-textarea" rows={5} value={personBiography} onChange={(event) => setPersonBiography(event.target.value)} /></AdminField><AdminField label="Profile image URL"><input className="admin-control" type="url" value={personImageURL} disabled={Boolean(editingPersonID && !personImagesLoaded)} onChange={(event) => setPersonImageURL(event.target.value)} placeholder="https://…/portrait.jpg" /></AdminField><div className="admin-form-footer"><button className="button button-primary" type="submit" disabled={Boolean(editingPersonID && !personImagesLoaded)}>{editingPersonID ? "Save person" : "Create person"}</button>{editingPersonID && <button className="button button-outline" type="button" onClick={() => { setEditingPersonID(""); setPersonName(""); setPersonBiography(""); setPersonImageURL(""); setPersonImageRecords([]); setPersonImagesLoaded(true); }}>Cancel</button>}</div></form>
       <div className="admin-manager-list"><div className="admin-subsection-heading"><div><p className="eyebrow">CATALOG PEOPLE</p><h2>People</h2></div></div><input className="admin-control" value={personSearch} onChange={(event) => setPersonSearch(event.target.value)} placeholder="Search people…" />{people.map((person) => <div className="admin-manager-row" key={person.id}><div><strong>{person.name}</strong><small>{person.biography || "No biography"}</small></div><div><button className="admin-small-action" onClick={() => void editPerson(person)}>Edit</button><button className="admin-small-action danger" onClick={() => void deletePerson(person)}>Delete</button></div></div>)}{!people.length && <div className="admin-empty">No people found.</div>}</div>

@@ -252,7 +252,7 @@ The browser tests mock API responses, so they do not need a running API or datab
 - Go API foundation, PostgreSQL migrations, SQLC queries, health checks, and CI.
 - Identity, database-backed admin roles, multiple profiles, Catalog browsing and management, image metadata, featured slider, and Excel import.
 - Profile-scoped favourites/watchlists and reviews; free demo subscriptions and authenticated playback sessions.
-- Responsive React experience, full-page title details, genre shelves, recently-added discovery, Reviews, and admin Catalog Studio.
+- Responsive React experience, full-page title details and cast/crew filmographies, genre shelves, recently-added discovery, Reviews, and admin Catalog Studio with free-plan management.
 - OpenAPI/Swagger UI and Postman collection.
 
 ### Current focus

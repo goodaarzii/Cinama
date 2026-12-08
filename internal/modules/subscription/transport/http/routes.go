@@ -18,3 +18,7 @@ func RegisterRoutes(
 	protected.POST("/subscribe", handler.Subscribe)
 	protected.POST("/cancel", handler.Cancel)
 }
+
+func RegisterAdminRoutes(group *gin.RouterGroup, handler *AdminHandler) {
+	group.POST("/plans", handler.CreatePlan)
+}

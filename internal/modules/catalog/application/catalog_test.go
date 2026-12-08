@@ -21,6 +21,9 @@ type catalogTestRepository struct {
 	totalCount      int64
 	seasonTitle     domain.Title
 	season          domain.Season
+	person          domain.Person
+	personCredits   []domain.PersonCredit
+	personCreditErr error
 }
 
 func (r *catalogTestRepository) ListTitles(
@@ -62,7 +65,11 @@ func (r *catalogTestRepository) ListPeople(
 }
 
 func (r *catalogTestRepository) GetPersonByID(context.Context, string) (domain.Person, error) {
-	return domain.Person{}, nil
+	return r.person, nil
+}
+
+func (r *catalogTestRepository) ListPersonCredits(context.Context, string) ([]domain.PersonCredit, error) {
+	return r.personCredits, r.personCreditErr
 }
 
 func (r *catalogTestRepository) ListSeasonsByTitleID(context.Context, string) ([]domain.Season, error) {
@@ -185,6 +192,18 @@ func TestListPeopleDefaultsPaginationAndIgnoresBlankSearch(t *testing.T) {
 	}
 	if pagination.TotalCount != 1 || pagination.TotalPages != 1 {
 		t.Fatalf("pagination = %+v, want one result on one page", pagination)
+	}
+}
+
+func TestGetPersonIncludesItsCatalogCredits(t *testing.T) {
+	credits := []domain.PersonCredit{{Title: domain.Title{ID: "title-1", Title: "Arrival"}, Role: "actor"}}
+	repository := &catalogTestRepository{person: domain.Person{ID: "person-1", Name: "Amy Adams"}, personCredits: credits}
+	person, err := NewGetPersonUseCase(repository).Execute(context.Background(), "person-1")
+	if err != nil {
+		t.Fatalf("GetPerson returned an error: %v", err)
+	}
+	if len(person.Credits) != 1 || person.Credits[0].Title.Title != "Arrival" || person.Credits[0].Role != "actor" {
+		t.Fatalf("person credits = %+v, want the linked title and role", person.Credits)
 	}
 }
 

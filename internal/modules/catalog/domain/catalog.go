@@ -47,6 +47,13 @@ type Person struct {
 	Name            string
 	Biography       string
 	ProfileImageURL *string
+	Credits         []PersonCredit
+}
+
+type PersonCredit struct {
+	Title         Title
+	Role          string
+	CharacterName *string
 }
 
 type Season struct {

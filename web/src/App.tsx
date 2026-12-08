@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { api, ApiError, type Episode, type Genre, type PlaybackSession, type Profile, type Review, type SavedTitle, type Season, type SubscriptionStatus, type Title, type User } from "./api";
+import { api, ApiError, type Episode, type Genre, type Person, type PlaybackSession, type Profile, type Review, type SavedTitle, type Season, type SubscriptionStatus, type Title, type User } from "./api";
 import AdminPanel from "./AdminPanel";
 
 type Collection = "favorites" | "watchlist";
@@ -38,6 +38,11 @@ export default function App() {
   const [catalogError, setCatalogError] = useState("");
   const [detail, setDetail] = useState<Title | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [selectedPersonID, setSelectedPersonID] = useState<string | null>(null);
+  const [personDetail, setPersonDetail] = useState<Person | null>(null);
+  const [personLoading, setPersonLoading] = useState(false);
+  const [personError, setPersonError] = useState("");
+  const [personReloadKey, setPersonReloadKey] = useState(0);
   const [seasons, setSeasons] = useState<Season[]>([]);
   const [seasonsLoading, setSeasonsLoading] = useState(false);
   const [episodesBySeason, setEpisodesBySeason] = useState<Record<string, Episode[]>>({});
@@ -109,7 +114,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (page === "favorites" || page === "watchlist" || page === "profile" || page === "admin" || (page === "discover" && !search.trim() && !genreFilter && titleSort === "release_date")) {
+    if (selectedPersonID || page === "favorites" || page === "watchlist" || page === "profile" || page === "admin" || (page === "discover" && !search.trim() && !genreFilter && titleSort === "release_date")) {
       setLoadingTitles(false);
       return;
     }
@@ -142,7 +147,7 @@ export default function App() {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [activePage, genreFilter, page, reloadKey, search, titleSort]);
+  }, [activePage, genreFilter, page, reloadKey, search, selectedPersonID, titleSort]);
 
   useEffect(() => {
     let active = true;
@@ -207,6 +212,23 @@ export default function App() {
   }, [detail?.id, detail?.type]);
 
   useEffect(() => {
+    if (!selectedPersonID) {
+      setPersonDetail(null);
+      setPersonLoading(false);
+      setPersonError("");
+      return;
+    }
+    let active = true;
+    setPersonLoading(true);
+    setPersonError("");
+    api.getPerson(selectedPersonID)
+      .then((result) => { if (active) setPersonDetail(result); })
+      .catch((error: unknown) => { if (active) setPersonError(errorMessage(error)); })
+      .finally(() => { if (active) setPersonLoading(false); });
+    return () => { active = false; };
+  }, [personReloadKey, selectedPersonID]);
+
+  useEffect(() => {
     if (page !== "profile" || !token) {
       setSubscriptionStatus(null);
       setSubscriptionLoading(false);
@@ -232,6 +254,7 @@ export default function App() {
   }, []);
 
   function openTitle(title: Title) {
+    setSelectedPersonID(null);
     setDetailLoading(true);
     setDetail(title);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -239,6 +262,13 @@ export default function App() {
       .then(setDetail)
       .catch((error: unknown) => showToast(errorMessage(error)))
       .finally(() => setDetailLoading(false));
+  }
+
+  function openPerson(personID: string) {
+    setSelectedPersonID(personID);
+    setPersonDetail(null);
+    setPersonError("");
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   async function loadCollectionData(authToken: string, profileID: string) {
@@ -473,6 +503,7 @@ export default function App() {
   }
 
   function selectPage(nextPage: Page) {
+    setSelectedPersonID(null);
     setDetail(null);
     setTitleSort("release_date");
     if (nextPage === "admin") {
@@ -499,7 +530,7 @@ export default function App() {
     localStorage.removeItem(tokenStorageKey);
     if (user) localStorage.removeItem(`cinama:profile:${user.id}`);
     if (window.location.pathname === "/admin") window.history.replaceState({}, "", "/");
-    setToken(null); setUser(null); setSelectedProfile(null); setFavorites([]); setWatchlist([]); setPage("discover");
+    setToken(null); setUser(null); setSelectedProfile(null); setSelectedPersonID(null); setFavorites([]); setWatchlist([]); setPage("discover");
   }
 
   function handleSearch(value: string) {
@@ -556,6 +587,12 @@ export default function App() {
 
         {page === "admin" ? (
           user?.role === "admin" && token ? <AdminPanel token={token} onBack={() => selectPage("discover")} onSignOut={signOut} onNotify={notifyAdmin} /> : <section className="admin-access-denied"><p className="eyebrow">RESTRICTED AREA</p><h1>Admin access required</h1><p>This catalog studio is only available to accounts with the admin role.</p><div>{!user ? <button className="button button-primary" onClick={() => { setIntent(null); setModal("auth"); }}>Sign in</button> : <button className="button button-outline" onClick={() => selectPage("discover")}>Back to Cinama</button>}</div></section>
+        ) : selectedPersonID ? personLoading ? (
+          <section className="person-page person-loading"><span className="spinner" /><p>Loading cast and crew details…</p></section>
+        ) : personDetail ? (
+          <PersonDetails person={personDetail} onBack={() => setSelectedPersonID(null)} onOpenTitle={openTitle} />
+        ) : (
+          <section className="person-page person-error"><p className="eyebrow">CAST &amp; CREW</p><h1>We couldn’t load this profile</h1><p>{personError || "This person may no longer be in the catalog."}</p><div><button className="button button-outline" onClick={() => setSelectedPersonID(null)}>Back to title</button><button className="button button-primary" onClick={() => setPersonReloadKey((current) => current + 1)}>Try again</button></div></section>
         ) : detail ? (
           <TitleDetails key={detail.id} title={detail} token={token} profile={selectedProfile} loading={detailLoading || seasonsLoading} seasons={seasons} episodesBySeason={episodesBySeason} expandedSeason={expandedSeason} onExpandSeason={async (season) => {
             if (expandedSeason === season.id) { setExpandedSeason(null); return; }
@@ -566,7 +603,7 @@ export default function App() {
                 setEpisodesBySeason((current) => ({ ...current, [season.id]: result.episodes }));
               } catch (error) { showToast(errorMessage(error)); }
             }
-          }} onClose={() => setDetail(null)} onOpenTitle={openTitle} onPlay={(title) => startTitlePlay(title, beginIntent)} onPlayEpisode={(episode) => void beginIntent({ kind: "play", contentType: "episode", contentID: episode.id, title: `${detail.title} · ${episode.title}` })} onSave={(titleID, collection) => void beginIntent({ kind: "collection", titleID, collection })} onSignInToReview={() => { setIntent(null); setModal("auth"); }} onChooseProfile={() => void openProfilePicker(null)} favorites={favorites} watchlist={watchlist} />
+          }} onClose={() => setDetail(null)} onOpenTitle={openTitle} onOpenPerson={openPerson} onPlay={(title) => startTitlePlay(title, beginIntent)} onPlayEpisode={(episode) => void beginIntent({ kind: "play", contentType: "episode", contentID: episode.id, title: `${detail.title} · ${episode.title}` })} onSave={(titleID, collection) => void beginIntent({ kind: "collection", titleID, collection })} onSignInToReview={() => { setIntent(null); setModal("auth"); }} onChooseProfile={() => void openProfilePicker(null)} favorites={favorites} watchlist={watchlist} />
         ) : page === "profile" && user && selectedProfile ? (
           <ProfileDashboard
             profile={selectedProfile}
@@ -1189,6 +1226,7 @@ function TitleDetails({
   onExpandSeason,
   onClose,
   onOpenTitle,
+  onOpenPerson,
   onPlay,
   onPlayEpisode,
   onSave,
@@ -1207,6 +1245,7 @@ function TitleDetails({
   onExpandSeason: (season: Season) => void;
   onClose: () => void;
   onOpenTitle: (title: Title) => void;
+  onOpenPerson: (personID: string) => void;
   onPlay: (title: Title) => void;
   onPlayEpisode: (episode: Episode) => void;
   onSave: (titleID: string, collection: Collection) => void;
@@ -1253,7 +1292,7 @@ function TitleDetails({
         <button className={activeTab === "reviews" ? "detail-tab active" : "detail-tab"} role="tab" aria-selected={activeTab === "reviews"} onClick={() => setActiveTab("reviews")}>Reviews</button>
       </div>
       {activeTab === "details" ? <section className="detail-tab-panel" role="tabpanel" aria-label="Details">
-        {title.cast && title.cast.length > 0 && <div className="cast-section"><p className="eyebrow">CAST &amp; CREW</p><div className="cast-list">{title.cast.slice(0, 8).map((member) => <div className="cast-person" key={`${member.person_id}-${member.role}`}><span className="cast-avatar">{member.name.slice(0, 1).toUpperCase()}</span><span><strong>{member.name}</strong><small>{member.character_name || member.role}</small></span></div>)}</div></div>}
+        {title.cast && title.cast.length > 0 && <div className="cast-section"><p className="eyebrow">CAST &amp; CREW</p><div className="cast-list">{title.cast.slice(0, 8).map((member) => <button className="cast-person" key={`${member.person_id}-${member.role}`} onClick={() => onOpenPerson(member.person_id)} aria-label={`View ${member.name} profile`}><span className="cast-avatar">{member.name.slice(0, 1).toUpperCase()}</span><span><strong>{member.name}</strong><small>{member.character_name || member.role}</small></span></button>)}</div></div>}
         {title.type === "series" && <div className="episodes-section"><div className="episodes-heading"><div><p className="eyebrow">THE EPISODES</p><h3>Choose where to begin</h3></div><span className="season-count">{seasons.length} {seasons.length === 1 ? "season" : "seasons"}</span></div>
           {loading && <div className="episode-loading"><span className="spinner" /> Loading episodes…</div>}
           {!loading && seasons.length === 0 && <p className="muted-copy">No episodes have been added to this series yet.</p>}
@@ -1268,6 +1307,27 @@ function TitleDetails({
         <ReviewsPanel titleID={title.id} token={token} profile={profile} onSignIn={onSignInToReview} onChooseProfile={onChooseProfile} />
       </section>}
     </div>
+  </article>;
+}
+
+function PersonDetails({ person, onBack, onOpenTitle }: {
+  person: Person;
+  onBack: () => void;
+  onOpenTitle: (title: Title) => void;
+}) {
+  return <article className="person-page" aria-label={`${person.name} filmography`}>
+    <button className="button button-glass person-back" onClick={onBack}><Icon name="chevron" size={15} /><span>Back to title</span></button>
+    <header className="person-profile-hero">
+      <div className="person-portrait"><span>{person.name.slice(0, 1).toUpperCase()}</span>{person.profile_image_url && <img src={person.profile_image_url} alt={`${person.name}`} onError={(event) => event.currentTarget.remove()} />}</div>
+      <div className="person-profile-copy"><p className="eyebrow">CAST &amp; CREW</p><h1>{person.name}</h1><p>{person.biography || "No biography has been added yet."}</p><span className="person-credit-count">{person.credits?.length ?? 0} catalog {person.credits?.length === 1 ? "credit" : "credits"}</span></div>
+    </header>
+    <section className="person-filmography" aria-labelledby="person-filmography-title">
+      <div className="person-filmography-heading"><div><p className="eyebrow">ON CINAMA</p><h2 id="person-filmography-title">Movies &amp; series</h2></div></div>
+      {person.credits && person.credits.length > 0 ? <div className="person-credit-grid">{person.credits.map((credit, index) => <button className="person-credit-card" key={`${credit.title.id}-${credit.role}-${index}`} onClick={() => onOpenTitle(credit.title)}>
+        <span className="person-credit-poster">{credit.title.poster_url ? <img src={credit.title.poster_url} alt={`${credit.title.title} poster`} onError={(event) => event.currentTarget.remove()} /> : <span>{credit.title.title.slice(0, 1)}</span>}</span>
+        <span className="person-credit-copy"><strong>{credit.title.title}</strong><small>{credit.title.type === "movie" ? "Movie" : "Series"}{releaseYear(credit.title.release_date) ? ` · ${releaseYear(credit.title.release_date)}` : ""}</small><small className="person-credit-role">{credit.role}{credit.character_name ? ` · ${credit.character_name}` : ""}</small></span>
+      </button>)}</div> : <div className="person-no-credits"><Icon name="info" size={22} /><p>No movies or series are linked to this person yet.</p></div>}
+    </section>
   </article>;
 }
 

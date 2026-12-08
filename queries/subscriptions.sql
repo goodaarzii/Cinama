@@ -13,6 +13,36 @@ FROM subscription_plans
 WHERE is_active
 ORDER BY duration_days, name;
 
+-- name: CreateSubscriptionPlan :one
+INSERT INTO subscription_plans (
+    code,
+    name,
+    description,
+    duration_days,
+    is_free,
+    can_play,
+    is_active
+)
+VALUES (
+    sqlc.arg(code),
+    sqlc.arg(name),
+    sqlc.arg(description),
+    sqlc.arg(duration_days),
+    TRUE,
+    sqlc.arg(can_play),
+    TRUE
+)
+RETURNING
+    id::text AS id,
+    code,
+    name,
+    description,
+    duration_days,
+    is_free,
+    can_play,
+    created_at,
+    updated_at;
+
 -- name: ExpireUserSubscriptions :exec
 UPDATE user_subscriptions
 SET status = 'expired',

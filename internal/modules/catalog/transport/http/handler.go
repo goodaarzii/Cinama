@@ -110,10 +110,17 @@ type CastResponse struct {
 }
 
 type PersonResponse struct {
-	ID              string  `json:"id"`
-	Name            string  `json:"name"`
-	Biography       string  `json:"biography"`
-	ProfileImageURL *string `json:"profile_image_url,omitempty"`
+	ID              string                 `json:"id"`
+	Name            string                 `json:"name"`
+	Biography       string                 `json:"biography"`
+	ProfileImageURL *string                `json:"profile_image_url,omitempty"`
+	Credits         []PersonCreditResponse `json:"credits,omitempty"`
+}
+
+type PersonCreditResponse struct {
+	Title         TitleResponse `json:"title"`
+	Role          string        `json:"role"`
+	CharacterName *string       `json:"character_name,omitempty"`
 }
 
 type SeasonResponse struct {
@@ -385,12 +392,23 @@ func toGenreResponse(genre domain.Genre) GenreResponse {
 }
 
 func toPersonResponse(person domain.Person) PersonResponse {
-	return PersonResponse{
+	response := PersonResponse{
 		ID:              person.ID,
 		Name:            person.Name,
 		Biography:       person.Biography,
 		ProfileImageURL: person.ProfileImageURL,
 	}
+	if person.Credits != nil {
+		response.Credits = make([]PersonCreditResponse, 0, len(person.Credits))
+		for _, credit := range person.Credits {
+			response.Credits = append(response.Credits, PersonCreditResponse{
+				Title:         toTitleResponse(credit.Title),
+				Role:          credit.Role,
+				CharacterName: credit.CharacterName,
+			})
+		}
+	}
+	return response
 }
 
 func toSeasonResponse(season domain.Season) SeasonResponse {

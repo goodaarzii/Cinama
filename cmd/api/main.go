@@ -167,6 +167,9 @@ func run() error {
 		subscriptionapplication.NewSubscribeUseCase(subscriptionRepository),
 		subscriptionapplication.NewCancelSubscriptionUseCase(subscriptionRepository),
 	)
+	subscriptionAdminHandler := subscriptionhttp.NewAdminHandler(
+		subscriptionapplication.NewCreatePlanUseCase(subscriptionRepository),
+	)
 	playbackHandler := playbackhttp.NewHandler(
 		playbackapplication.NewStartSessionUseCase(
 			playbackpostgres.NewProfileOwnershipAdapter(profileRepository),
@@ -232,6 +235,7 @@ func run() error {
 		profilesHandler,
 		libraryHandler,
 		subscriptionHandler,
+		subscriptionAdminHandler,
 		playbackHandler,
 		catalogHandler,
 		catalogAdminHandler,

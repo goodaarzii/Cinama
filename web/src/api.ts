@@ -53,6 +53,23 @@ export interface Person {
   name: string;
   biography: string;
   profile_image_url?: string;
+  credits?: PersonCredit[];
+}
+
+export interface PersonCredit {
+  title: Title;
+  role: string;
+  character_name?: string;
+}
+
+export interface SubscriptionPlan {
+  id: string;
+  code: string;
+  name: string;
+  description: string;
+  duration_days: number;
+  is_free: boolean;
+  can_play: boolean;
 }
 
 export interface CastMember {
@@ -252,6 +269,9 @@ export const api = {
   getTitle(id: string) {
     return request<Title>(`/catalog/titles/${encodeURIComponent(id)}`);
   },
+  getPerson(id: string) {
+    return request<Person>(`/catalog/people/${encodeURIComponent(id)}`);
+  },
   listReviews(titleID: string, page = 1, sort: "newest" | "highest" | "lowest" = "newest") {
     return request<ReviewPage>(`/catalog/titles/${encodeURIComponent(titleID)}/reviews${queryString({ page, page_size: 10, sort })}`);
   },
@@ -313,6 +333,9 @@ export const api = {
   },
   subscription(token: string) {
     return request<SubscriptionStatus>("/subscriptions/me", { token });
+  },
+  listSubscriptionPlans() {
+    return request<{ plans: SubscriptionPlan[] }>("/subscriptions/plans");
   },
   activateFreePlan(token: string) {
     return request<{ subscription: SubscriptionStatus["subscription"] }>("/subscriptions/subscribe", {
@@ -381,6 +404,15 @@ export const api = {
     cast: AdminCastInput[];
   }) {
     return request<AdminTitle>("/admin/catalog/titles", { method: "POST", token, body });
+  },
+  createAdminSubscriptionPlan(token: string, body: {
+    code: string;
+    name: string;
+    description: string;
+    duration_days: number;
+    can_play: boolean;
+  }) {
+    return request<{ plan: SubscriptionPlan }>("/admin/subscriptions/plans", { method: "POST", token, body });
   },
   updateAdminTitle(token: string, id: string, body: Record<string, unknown>) {
     return request<AdminTitle>(`/admin/catalog/titles/${encodeURIComponent(id)}`, { method: "PATCH", token, body });

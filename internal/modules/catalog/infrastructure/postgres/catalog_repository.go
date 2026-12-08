@@ -252,6 +252,43 @@ func (r *CatalogRepository) GetPersonByID(
 	}, nil
 }
 
+func (r *CatalogRepository) ListPersonCredits(
+	ctx context.Context,
+	personID string,
+) ([]domain.PersonCredit, error) {
+	parsedID, err := parseUUID(personID)
+	if err != nil {
+		return nil, domain.ErrPersonNotFound
+	}
+	rows, err := r.queries.ListCatalogPersonCredits(ctx, parsedID)
+	if err != nil {
+		return nil, fmt.Errorf("list catalog person credits: %w", err)
+	}
+	credits := make([]domain.PersonCredit, 0, len(rows))
+	for _, row := range rows {
+		credits = append(credits, domain.PersonCredit{
+			Title: toDomainTitle(
+				row.ID,
+				row.Type,
+				row.Title,
+				row.Description,
+				row.ReleaseDate,
+				row.RuntimeMinutes,
+				row.MaturityRating,
+				textFromString(row.PosterUrl),
+				textFromString(row.BackdropUrl),
+				pgtype.Text{},
+				row.IsFeatured,
+				row.CreatedAt,
+				row.UpdatedAt,
+			),
+			Role:          row.Role,
+			CharacterName: nullableString(row.CharacterName),
+		})
+	}
+	return credits, nil
+}
+
 func (r *CatalogRepository) ListSeasonsByTitleID(
 	ctx context.Context,
 	titleID string,

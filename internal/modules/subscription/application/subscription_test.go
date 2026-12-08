@@ -13,11 +13,23 @@ type subscriptionTestRepository struct {
 	userID       string
 	planCode     string
 	createCalls  int
+	planInput    CreatePlanInput
+	planCalls    int
+	planErr      error
 	subscription *domain.Subscription
 }
 
 func (r *subscriptionTestRepository) ListPlans(context.Context) ([]domain.Plan, error) {
 	return nil, nil
+}
+
+func (r *subscriptionTestRepository) CreatePlan(_ context.Context, input CreatePlanInput) (domain.Plan, error) {
+	r.planCalls++
+	r.planInput = input
+	if r.planErr != nil {
+		return domain.Plan{}, r.planErr
+	}
+	return domain.Plan{Code: input.Code, Name: input.Name, IsFree: true}, nil
 }
 
 func (r *subscriptionTestRepository) Create(_ context.Context, userID, planCode string) (domain.Subscription, error) {
@@ -51,6 +63,43 @@ func TestSubscribeNormalizesPlanCodeAndScopesToAccount(t *testing.T) {
 	}
 	if repository.userID != "account-1" || repository.planCode != "free" {
 		t.Fatalf("repository args = (%q, %q), want (%q, %q)", repository.userID, repository.planCode, "account-1", "free")
+	}
+}
+
+func TestCreatePlanNormalizesFreePlanInput(t *testing.T) {
+	repository := &subscriptionTestRepository{}
+	useCase := NewCreatePlanUseCase(repository)
+	_, err := useCase.Execute(context.Background(), CreatePlanInput{
+		Code:         " FREE ",
+		Name:         " Free Demo ",
+		Description:  " Demo access ",
+		DurationDays: 30,
+		CanPlay:      true,
+	})
+	if err != nil {
+		t.Fatalf("CreatePlan returned an error: %v", err)
+	}
+	if repository.planInput.Code != "free" || repository.planInput.Name != "Free Demo" || repository.planInput.Description != "Demo access" || repository.planCalls != 1 {
+		t.Fatalf("normalized plan = %+v, calls = %d", repository.planInput, repository.planCalls)
+	}
+}
+
+func TestCreatePlanRejectsInvalidInputBeforePersistence(t *testing.T) {
+	tests := []CreatePlanInput{
+		{Code: "bad code", Name: "Free", DurationDays: 30},
+		{Code: "free", Name: " ", DurationDays: 30},
+		{Code: "free", Name: "Free", DurationDays: 0},
+		{Code: "free", Name: "Free", DurationDays: 3651},
+	}
+	for _, input := range tests {
+		repository := &subscriptionTestRepository{}
+		_, err := NewCreatePlanUseCase(repository).Execute(context.Background(), input)
+		if !errors.Is(err, domain.ErrInvalidInput) {
+			t.Errorf("CreatePlan(%+v) error = %v, want invalid input", input, err)
+		}
+		if repository.planCalls != 0 {
+			t.Errorf("repository called for invalid plan input %+v", input)
+		}
 	}
 }
 

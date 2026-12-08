@@ -23,6 +23,7 @@ func NewRouter(
 	profilesHandler *profileshttp.Handler,
 	libraryHandler *libraryhttp.Handler,
 	subscriptionHandler *subscriptionhttp.Handler,
+	subscriptionAdminHandler *subscriptionhttp.AdminHandler,
 	playbackHandler *playbackhttp.Handler,
 	catalogHandler *cataloghttp.Handler,
 	catalogAdminHandler *cataloghttp.AdminHandler,
@@ -69,6 +70,11 @@ func NewRouter(
 
 	subscriptions := api.Group("/subscriptions")
 	subscriptionhttp.RegisterRoutes(subscriptions, subscriptionHandler, tokenVerifier)
+
+	subscriptionAdmin := api.Group("/admin/subscriptions")
+	subscriptionAdmin.Use(identityhttp.AuthMiddleware(tokenVerifier))
+	subscriptionAdmin.Use(identityhttp.AdminMiddleware(userRoles))
+	subscriptionhttp.RegisterAdminRoutes(subscriptionAdmin, subscriptionAdminHandler)
 
 	playback := api.Group("/playback")
 	playback.Use(identityhttp.AuthMiddleware(tokenVerifier))

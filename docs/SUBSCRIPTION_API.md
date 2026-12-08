@@ -7,11 +7,23 @@ The subscription module currently provides a simulated, account-level free subsc
 | Method | Path | Auth | Behavior |
 | --- | --- | --- | --- |
 | `GET` | `/api/v1/subscriptions/plans` | Public | Lists active plans. |
+| `POST` | `/api/v1/admin/subscriptions/plans` | Admin | Creates an active free plan. Use code `free` for the web app's Activate Free Pass action. |
 | `GET` | `/api/v1/subscriptions/me` | Bearer token | Returns the account's latest subscription and `has_playback_access`; before subscribing, `subscription` is `null`. |
 | `POST` | `/api/v1/subscriptions/subscribe` | Bearer token | Activates the requested free plan for 30 days. |
 | `POST` | `/api/v1/subscriptions/cancel` | Bearer token | Cancels the active subscription immediately and removes playback access. |
 
 The authenticated account is always taken from the JWT; clients must not send a user ID. Repeated activation while the account already has an active subscription returns `409 Conflict`. Once a subscription expires or is cancelled, a new free subscription can be activated. Subscription history is retained.
+
+If the `subscription_plans` table is empty, the normal subscribe endpoint returns `404` because it cannot find the requested plan. Sign in with an admin account, open the Admin area, select **subscriptions**, and create a free plan with code `free`; use a positive duration such as 30 days and enable playback if the demo should play sample videos. Alternatively, import this request in Postman (**Import → Raw text**) using an admin token:
+
+```bash
+curl --location '{{baseUrl}}/admin/subscriptions/plans' \
+--header 'Authorization: Bearer {{token}}' \
+--header 'Content-Type: application/json' \
+--data '{"code":"free","name":"Free Demo","description":"Free access to the demo catalog for 30 days.","duration_days":30,"can_play":true}'
+```
+
+Plan codes must be unique; a duplicate returns `409 Conflict`. New plans are always free and active. This endpoint does not accept a price or create a paid/billing plan.
 
 ## Postman examples
 

@@ -1241,6 +1241,83 @@ func (q *Queries) ListCatalogPeople(ctx context.Context, arg ListCatalogPeoplePa
 	return items, nil
 }
 
+const listCatalogPersonCredits = `-- name: ListCatalogPersonCredits :many
+SELECT
+    t.id::text AS id,
+    t.type,
+    t.title,
+    t.description,
+    t.release_date,
+    t.runtime_minutes,
+    t.maturity_rating,
+    COALESCE((SELECT ci.url FROM catalog_images AS ci
+              WHERE ci.title_id = t.id AND ci.image_type = 'poster' AND ci.is_primary LIMIT 1), '')::text AS poster_url,
+    COALESCE((SELECT ci.url FROM catalog_images AS ci
+              WHERE ci.title_id = t.id AND ci.image_type = 'backdrop' AND ci.is_primary LIMIT 1), '')::text AS backdrop_url,
+    t.is_featured,
+    t.created_at,
+    t.updated_at,
+    tc.role,
+    tc.character_name
+FROM title_cast AS tc
+JOIN titles AS t ON t.id = tc.title_id
+WHERE tc.person_id = $1::uuid
+  AND t.archived_at IS NULL
+ORDER BY t.release_date DESC, LOWER(t.title), tc.role, t.id
+`
+
+type ListCatalogPersonCreditsRow struct {
+	ID             string             `json:"id"`
+	Type           string             `json:"type"`
+	Title          string             `json:"title"`
+	Description    string             `json:"description"`
+	ReleaseDate    pgtype.Date        `json:"release_date"`
+	RuntimeMinutes pgtype.Int4        `json:"runtime_minutes"`
+	MaturityRating pgtype.Text        `json:"maturity_rating"`
+	PosterUrl      string             `json:"poster_url"`
+	BackdropUrl    string             `json:"backdrop_url"`
+	IsFeatured     bool               `json:"is_featured"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+	Role           string             `json:"role"`
+	CharacterName  pgtype.Text        `json:"character_name"`
+}
+
+func (q *Queries) ListCatalogPersonCredits(ctx context.Context, personID pgtype.UUID) ([]ListCatalogPersonCreditsRow, error) {
+	rows, err := q.db.Query(ctx, listCatalogPersonCredits, personID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCatalogPersonCreditsRow
+	for rows.Next() {
+		var i ListCatalogPersonCreditsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Type,
+			&i.Title,
+			&i.Description,
+			&i.ReleaseDate,
+			&i.RuntimeMinutes,
+			&i.MaturityRating,
+			&i.PosterUrl,
+			&i.BackdropUrl,
+			&i.IsFeatured,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.Role,
+			&i.CharacterName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCatalogTitles = `-- name: ListCatalogTitles :many
 SELECT
     t.id::text AS id,

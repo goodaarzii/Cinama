@@ -18,7 +18,7 @@ The API base URL is `http://localhost:8080/api/v1`.
 | `GET` | `/catalog/seasons/{seasonId}/episodes` | Episodes for a season |
 | `GET` | `/catalog/genres` | List genres and their slugs |
 | `GET` | `/catalog/people` | Search and page people |
-| `GET` | `/catalog/people/{personId}` | Person biography and image URL |
+| `GET` | `/catalog/people/{personId}` | Person biography, portrait, and movie/series credits |
 | `GET` | `/catalog/{ownerType}/{ownerId}/images` | List a Catalog item's images |
 | `GET` | `/admin/catalog/titles` | Search and page titles for the admin editor; optionally include archived records (admin) |
 | `GET` | `/admin/catalog/titles/{titleId}` | Load complete title, genre/cast links, archive state, and movie video URL for editing (admin) |
@@ -46,6 +46,8 @@ The API base URL is `http://localhost:8080/api/v1`.
 All admin requests use `Authorization: Bearer {{token}}` and `Content-Type: application/json`. Create genres and people first if the title needs them; use their returned IDs in `genre_ids` and `cast[].person_id`. Dates use `YYYY-MM-DD`; image and video links must be absolute `http://` or `https://` URLs. Title creation and its genre/cast links are saved in one transaction.
 
 The React admin workspace is available at `/admin` when using the web client. It supports searchable title editing, genre/cast assignment, primary poster and backdrop URLs, movie stream URLs, series seasons and episode streams, plus separate genre and people maintenance. Mark a movie or series as **Show in home slider** to include it in the public featured list; the home page automatically advances through featured titles every five seconds. Its Admin navigation entry is shown for admin accounts; the API still independently enforces the admin role. Archived titles are included in the editor only when its archived filter is enabled. Admin title list query parameters are `q`, `type`, `include_archived`, `page`, and `page_size`.
+
+Selecting a cast or crew member on a title details page opens their dedicated public profile, which includes the primary portrait, biography, and active movie/series credits. Each credit links back to the corresponding title page.
 
 `GET /catalog/featured` returns selected, non-archived movies and series in recently-updated-first order. The `limit` query parameter defaults to `5` and accepts values from `1` to `20`; the web client requests up to `20` so all selected entries can appear in its slider. When no title is selected yet, the home page falls back to the first catalog result.
 

@@ -26,6 +26,7 @@ import (
 	reviewspostgres "github.com/goodaarzii/Cinama/internal/modules/reviews/infrastructure/postgres"
 	subscriptionapplication "github.com/goodaarzii/Cinama/internal/modules/subscription/application"
 	subscriptionpostgres "github.com/goodaarzii/Cinama/internal/modules/subscription/infrastructure/postgres"
+	subscriptionhttp "github.com/goodaarzii/Cinama/internal/modules/subscription/transport/http"
 	postgresplatform "github.com/goodaarzii/Cinama/internal/platform/postgres"
 	db "github.com/goodaarzii/Cinama/internal/platform/postgres/sqlc"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -56,6 +57,8 @@ func TestAdminCatalogAndPlaybackAgainstPostgres(t *testing.T) {
 		t.Fatalf("create integration user: %v", err)
 	}
 	titleID := ""
+	personID := ""
+	planID := ""
 	t.Cleanup(func() {
 		cleanupCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
@@ -64,10 +67,29 @@ func TestAdminCatalogAndPlaybackAgainstPostgres(t *testing.T) {
 				t.Errorf("delete integration title: %v", err)
 			}
 		}
+		if personID != "" {
+			if _, err := pool.Exec(cleanupCtx, `DELETE FROM people WHERE id = $1::uuid`, personID); err != nil {
+				t.Errorf("delete integration person: %v", err)
+			}
+		}
 		if _, err := pool.Exec(cleanupCtx, `DELETE FROM users WHERE id = $1::uuid`, user.ID); err != nil {
 			t.Errorf("delete integration user: %v", err)
 		}
+		if planID != "" {
+			if _, err := pool.Exec(cleanupCtx, `DELETE FROM subscription_plans WHERE id = $1::uuid`, planID); err != nil {
+				t.Errorf("delete integration plan: %v", err)
+			}
+		}
 	})
+
+	person, err := catalogapplication.NewCreatePersonUseCase(catalog).Execute(ctx, catalogapplication.CreatePersonInput{
+		Name:      "Integration Cast Member",
+		Biography: "A person created for the integration test.",
+	})
+	if err != nil {
+		t.Fatalf("create integration person: %v", err)
+	}
+	personID = person.ID
 
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
@@ -77,15 +99,22 @@ func TestAdminCatalogAndPlaybackAgainstPostgres(t *testing.T) {
 	cataloghttp.RegisterAdminRoutes(adminCatalog, cataloghttp.NewAdminHandler(cataloghttp.AdminUseCases{
 		CreateTitle: catalogapplication.NewCreateTitleUseCase(catalog),
 	}))
+	adminSubscriptions := router.Group("/api/v1/admin/subscriptions")
+	adminSubscriptions.Use(identityhttp.AuthMiddleware(integrationTokenVerifier{userID: user.ID}))
+	adminSubscriptions.Use(identityhttp.AdminMiddleware(users))
+	subscriptionhttp.RegisterAdminRoutes(adminSubscriptions, subscriptionhttp.NewAdminHandler(
+		subscriptionapplication.NewCreatePlanUseCase(subscriptions),
+	))
 
 	titleName := fmt.Sprintf("CI integration movie %d", time.Now().UnixNano())
 	releaseDate := time.Now().UTC().Format("2006-01-02")
 	streamURL := "https://media.example.test/integration/master.m3u8"
 	requestBody := fmt.Sprintf(
-		`{"type":"movie","title":%q,"description":"integration fixture","release_date":%q,"video_url":%q}`,
+		`{"type":"movie","title":%q,"description":"integration fixture","release_date":%q,"video_url":%q,"cast":[{"person_id":%q,"role":"actor","character_name":"Integration Character","billing_order":1}]}`,
 		titleName,
 		releaseDate,
 		streamURL,
+		personID,
 	)
 	createRequest := func() *httptest.ResponseRecorder {
 		request := httptest.NewRequest(http.MethodPost, "/api/v1/admin/catalog/titles", strings.NewReader(requestBody))
@@ -117,6 +146,10 @@ func TestAdminCatalogAndPlaybackAgainstPostgres(t *testing.T) {
 	}
 	if err := pool.QueryRow(ctx, `SELECT id::text FROM titles WHERE title = $1`, titleName).Scan(&titleID); err != nil {
 		t.Fatalf("load created title id: %v", err)
+	}
+	personWithCredits, err := catalogapplication.NewGetPersonUseCase(catalog).Execute(ctx, personID)
+	if err != nil || len(personWithCredits.Credits) != 1 || personWithCredits.Credits[0].Title.ID != titleID {
+		t.Fatalf("person detail credits = %+v, error = %v", personWithCredits.Credits, err)
 	}
 
 	profile, err := profiles.Create(ctx, user.ID, "Integration profile")
@@ -177,7 +210,26 @@ func TestAdminCatalogAndPlaybackAgainstPostgres(t *testing.T) {
 	if _, err := startSession.Execute(ctx, user.ID, "00000000-0000-4000-8000-000000000000", playbackdomain.ContentTypeMovie, titleID); !errors.Is(err, playbackdomain.ErrProfileNotFound) {
 		t.Fatalf("start with unowned profile error = %v, want %v", err, playbackdomain.ErrProfileNotFound)
 	}
-	if _, err := subscriptions.Create(ctx, user.ID, "free"); err != nil {
+	planCode := fmt.Sprintf("integration-free-%d", time.Now().UnixNano())
+	planBody := fmt.Sprintf(`{"code":%q,"name":"Integration Free","description":"Temporary test plan.","duration_days":30,"can_play":true}`, planCode)
+	createPlan := func() *httptest.ResponseRecorder {
+		request := httptest.NewRequest(http.MethodPost, "/api/v1/admin/subscriptions/plans", strings.NewReader(planBody))
+		request.Header.Set("Authorization", "Bearer integration-test-token")
+		request.Header.Set("Content-Type", "application/json")
+		response := httptest.NewRecorder()
+		router.ServeHTTP(response, request)
+		return response
+	}
+	if response := createPlan(); response.Code != http.StatusCreated {
+		t.Fatalf("admin create plan status = %d, want %d; body: %s", response.Code, http.StatusCreated, response.Body.String())
+	}
+	if err := pool.QueryRow(ctx, `SELECT id::text FROM subscription_plans WHERE code = $1`, planCode).Scan(&planID); err != nil {
+		t.Fatalf("load created plan id: %v", err)
+	}
+	if response := createPlan(); response.Code != http.StatusConflict {
+		t.Fatalf("duplicate plan status = %d, want %d; body: %s", response.Code, http.StatusConflict, response.Body.String())
+	}
+	if _, err := subscriptions.Create(ctx, user.ID, planCode); err != nil {
 		t.Fatalf("activate free subscription: %v", err)
 	}
 

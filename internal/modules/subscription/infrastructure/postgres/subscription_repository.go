@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/goodaarzii/Cinama/internal/modules/subscription/application"
 	"github.com/goodaarzii/Cinama/internal/modules/subscription/domain"
 	db "github.com/goodaarzii/Cinama/internal/platform/postgres/sqlc"
 	"github.com/jackc/pgx/v5"
@@ -32,6 +33,24 @@ func (r *SubscriptionRepository) ListPlans(ctx context.Context) ([]domain.Plan, 
 		plans = append(plans, toPlan(row))
 	}
 	return plans, nil
+}
+
+func (r *SubscriptionRepository) CreatePlan(ctx context.Context, input application.CreatePlanInput) (domain.Plan, error) {
+	row, err := r.queries.CreateSubscriptionPlan(ctx, db.CreateSubscriptionPlanParams{
+		Code:         input.Code,
+		Name:         input.Name,
+		Description:  input.Description,
+		DurationDays: input.DurationDays,
+		CanPlay:      input.CanPlay,
+	})
+	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			return domain.Plan{}, domain.ErrPlanAlreadyExists
+		}
+		return domain.Plan{}, fmt.Errorf("create subscription plan: %w", err)
+	}
+	return toCreatedPlan(row), nil
 }
 
 func (r *SubscriptionRepository) Create(ctx context.Context, userID, planCode string) (domain.Subscription, error) {
@@ -158,6 +177,20 @@ func toCancelledSubscription(row db.CancelLatestUserSubscriptionRow) domain.Subs
 }
 
 func toPlan(row db.ListSubscriptionPlansRow) domain.Plan {
+	return domain.Plan{
+		ID:           row.ID,
+		Code:         row.Code,
+		Name:         row.Name,
+		Description:  row.Description,
+		DurationDays: row.DurationDays,
+		IsFree:       row.IsFree,
+		CanPlay:      row.CanPlay,
+		CreatedAt:    row.CreatedAt.Time,
+		UpdatedAt:    row.UpdatedAt.Time,
+	}
+}
+
+func toCreatedPlan(row db.CreateSubscriptionPlanRow) domain.Plan {
 	return domain.Plan{
 		ID:           row.ID,
 		Code:         row.Code,

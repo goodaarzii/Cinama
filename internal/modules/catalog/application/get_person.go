@@ -15,5 +15,13 @@ func NewGetPersonUseCase(catalog CatalogRepository) *GetPersonUseCase {
 }
 
 func (uc *GetPersonUseCase) Execute(ctx context.Context, personID string) (domain.Person, error) {
-	return uc.catalog.GetPersonByID(ctx, personID)
+	person, err := uc.catalog.GetPersonByID(ctx, personID)
+	if err != nil {
+		return domain.Person{}, err
+	}
+	person.Credits, err = uc.catalog.ListPersonCredits(ctx, personID)
+	if err != nil {
+		return domain.Person{}, err
+	}
+	return person, nil
 }

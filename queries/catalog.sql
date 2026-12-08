@@ -327,6 +327,30 @@ FROM people AS p
 WHERE p.id = sqlc.arg(id)::uuid
 LIMIT 1;
 
+-- name: ListCatalogPersonCredits :many
+SELECT
+    t.id::text AS id,
+    t.type,
+    t.title,
+    t.description,
+    t.release_date,
+    t.runtime_minutes,
+    t.maturity_rating,
+    COALESCE((SELECT ci.url FROM catalog_images AS ci
+              WHERE ci.title_id = t.id AND ci.image_type = 'poster' AND ci.is_primary LIMIT 1), '')::text AS poster_url,
+    COALESCE((SELECT ci.url FROM catalog_images AS ci
+              WHERE ci.title_id = t.id AND ci.image_type = 'backdrop' AND ci.is_primary LIMIT 1), '')::text AS backdrop_url,
+    t.is_featured,
+    t.created_at,
+    t.updated_at,
+    tc.role,
+    tc.character_name
+FROM title_cast AS tc
+JOIN titles AS t ON t.id = tc.title_id
+WHERE tc.person_id = sqlc.arg(person_id)::uuid
+  AND t.archived_at IS NULL
+ORDER BY t.release_date DESC, LOWER(t.title), tc.role, t.id;
+
 -- name: ListSeasonsByTitleID :many
 SELECT
     id::text AS id,
